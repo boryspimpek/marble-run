@@ -9,21 +9,35 @@ const bytes = (b64) => {
   for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
   return new Int16Array(out.buffer);
 };
-const POS = bytes(SIM.pos);
-const ROT = bytes(SIM.rot);
-export const N = SIM.balls;
-export const FPS = SIM.fps;
-export const FRAMES = SIM.frames;
-export const DURATION = SIM.duration;
-export const FINISH = SIM.finish; // [{ ball, t }] in finishing order
+let POS = bytes(SIM.pos);
+let ROT = bytes(SIM.rot);
+// live bindings: setRecording() swaps the race (⚙ Track → re-run); modules read them when they (re)build
+export let N = SIM.balls;
+export let FPS = SIM.fps;
+export let FRAMES = SIM.frames;
+export let DURATION = SIM.duration;
+export let FINISH = SIM.finish; // [{ ball, t }] in finishing order
+let SCALE = SIM.posScale;
 export { SIM };
+
+/** play another recording (from sim.js simulate(): pos/rot as Int16Array) */
+export function setRecording(rec) {
+  POS = rec.pos;
+  ROT = rec.rot;
+  N = rec.balls;
+  FPS = rec.fps;
+  FRAMES = rec.frames;
+  DURATION = rec.duration;
+  FINISH = rec.finish;
+  SCALE = rec.posScale;
+}
 
 /** recorded position of marble i in frame f → out [x,y,z] */
 export function framePos(i, f, out) {
   const k = (Math.max(0, Math.min(FRAMES - 1, f)) * N + i) * 3;
-  out[0] = POS[k] / SIM.posScale;
-  out[1] = POS[k + 1] / SIM.posScale;
-  out[2] = POS[k + 2] / SIM.posScale;
+  out[0] = POS[k] / SCALE;
+  out[1] = POS[k + 1] / SCALE;
+  out[2] = POS[k + 2] / SCALE;
   return out;
 }
 

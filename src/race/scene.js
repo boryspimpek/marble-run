@@ -128,11 +128,10 @@ function checkerTexture(THREE) {
 }
 
 // ---------------------------------------------------------------- scene
-export function createMarbleScene(THREE, { scene, renderer, camera, settings }) {
+export function createMarbleScene(THREE, { scene, renderer, camera, settings, course: initialCourse }) {
   const P = { ...LOOK };
   const group = new THREE.Group();
   scene.add(group);
-  const course = buildCourse();
 
   // light and environment
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -177,104 +176,121 @@ export function createMarbleScene(THREE, { scene, renderer, camera, settings }) 
     return g;
   };
 
-  // channels
-  for (const run of Object.values(course.runs)) group.add(shadowy(new THREE.Mesh(geomFrom(runVisual(run)), woodMat)));
-
-  // funnel: inner surface (both sides drawn), a rounded rim and a shell under it
-  const F = course.funnel;
-  const fy = funnelShape(F);
-  group.add(shadowy(new THREE.Mesh(geomFrom(funnelSurface(F, { segments: 160, rings: 60 })), funnelMat)));
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(F.R + 0.003, 0.004, 12, 160), funnelMat);
-  rim.rotation.x = Math.PI / 2;
-  rim.position.set(F.center[0], F.center[1] + F.wall, F.center[2]);
-  group.add(shadowy(rim));
-  // the tube under the funnel: a slightly wider outer sleeve so it reads as solid
-  const tubeBottom = fy(F.rh) - F.tube;
-  const sleeve = lathe(F.center, [{ r: F.rh + 0.004, y: fy(F.rh) + 0.01 }, { r: F.rh + 0.004, y: tubeBottom }], 48, { outward: true });
-  group.add(shadowy(new THREE.Mesh(geomFrom(sleeve), funnelMat)));
-
-  // pins (brass) with a domed head
-  const pinGeo = new THREE.CylinderGeometry(1, 1, 2, 20);
-  const pins = new THREE.InstancedMesh(pinGeo, pinMat, course.pins.length);
-  const headGeo = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-  const heads = new THREE.InstancedMesh(headGeo, pinMat, course.pins.length);
+  tableMat.map = woodTexture(THREE, { planks: 6 });
+  tableMat.map.repeat.set(4, 16);
+  tableMat.map.rotation = Math.PI / 2;
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const v = new THREE.Vector3();
   const sv = new THREE.Vector3();
-  course.pins.forEach((p, i) => {
-    q.set(...p.quat);
-    m4.compose(v.set(...p.pos), q, sv.set(p.r, p.hh, p.r));
-    pins.setMatrixAt(i, m4);
-    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
-    m4.compose(v.set(...p.pos).addScaledVector(up, p.hh), q, sv.set(p.r * 1.5, p.r * 1.2, p.r * 1.5));
-    heads.setMatrixAt(i, m4);
-  });
-  group.add(shadowy(pins), shadowy(heads));
+  const pinGeo = new THREE.CylinderGeometry(1, 1, 2, 20);
+  const headGeo = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  const postGeo = new THREE.BoxGeometry(0.018, 1, 0.018);
+  const checkerMat = new THREE.MeshStandardMaterial({ map: checkerTexture(THREE), roughness: 0.6 });
+  const shared = new Set([pinGeo, headGeo, postGeo]);
 
-  // boxes: caps and stop in wood, the gate painted red
+  // everything that depends on the course (rebuilt by setCourse when ⚙ Track re-runs the race)
+  let course = null;
+  let tg = null;
   let gateMesh = null;
   let gateBox = null;
-  for (const b of course.boxes) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(b.half[0] * 2, b.half[1] * 2, b.half[2] * 2), b.id === 'gate' ? gateMat : woodMat);
-    m.position.set(...b.pos);
-    m.quaternion.set(...b.quat);
-    group.add(shadowy(m));
-    if (b.id === 'gate') {
-      gateMesh = m;
-      gateBox = b;
+  const buildTrack = (c) => {
+    if (tg) {
+      group.remove(tg);
+      tg.traverse((o) => o.geometry && !shared.has(o.geometry) && o.geometry.dispose());
     }
-  }
+    course = c;
+    tg = new THREE.Group();
+    group.add(tg);
+    gateMesh = gateBox = null;
+    // channels
+    for (const run of Object.values(course.runs)) tg.add(shadowy(new THREE.Mesh(geomFrom(runVisual(run)), woodMat)));
 
-  // finish line: checkered strip across run B
-  const fq = sampleAt(course.runs.B, course.finish.s);
-  const finish = new THREE.Mesh(new THREE.PlaneGeometry(0.016, fq.w), new THREE.MeshStandardMaterial({ map: checkerTexture(THREE), roughness: 0.6 }));
-  finish.position.set(...runPoint(course.runs.B, course.finish.s, 0, 0.0006));
-  const basis = new THREE.Matrix4().makeBasis(new THREE.Vector3(...fq.f), new THREE.Vector3(...fq.right).negate(), new THREE.Vector3(...fq.up));
-  finish.quaternion.setFromRotationMatrix(basis);
-  finish.receiveShadow = true;
-  group.add(finish);
+    // funnel: inner surface (both sides drawn), a rounded rim and a shell under it
+    const F = course.funnel;
+    const fy = funnelShape(F);
+    tg.add(shadowy(new THREE.Mesh(geomFrom(funnelSurface(F, { segments: 160, rings: 60 })), funnelMat)));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(F.R + 0.003, 0.004, 12, 160), funnelMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(F.center[0], F.center[1] + F.wall, F.center[2]);
+    tg.add(shadowy(rim));
+    // the tube under the funnel: a slightly wider outer sleeve so it reads as solid
+    const tubeBottom = fy(F.rh) - F.tube;
+    const sleeve = lathe(F.center, [{ r: F.rh + 0.004, y: fy(F.rh) + 0.01 }, { r: F.rh + 0.004, y: tubeBottom }], 48, { outward: true });
+    tg.add(shadowy(new THREE.Mesh(geomFrom(sleeve), funnelMat)));
 
-  // posts under the channels and the funnel (skipped where they would pierce a lower channel)
-  const allRuns = Object.values(course.runs);
-  const postGeo = new THREE.BoxGeometry(0.018, 1, 0.018);
-  const posts = [];
-  const clear = (x, z, yTop) =>
-    allRuns.every((run) => run.every((s) => s.c[1] > yTop - 0.02 || Math.hypot(s.c[0] - x, s.c[2] - z) > s.w / 2 + 0.03)) &&
-    (yTop < F.center[1] - 0.02 || Math.hypot(x - F.center[0], z - F.center[2]) > F.R + 0.03);
-  for (const run of allRuns) {
-    const L = run.at(-1).s;
-    const n = Math.max(2, Math.round(L / 0.45));
-    for (let i = 0; i <= n; i++) {
-      const s = sampleAt(run, (L * i) / n);
-      const top = s.c[1] - 0.01;
-      if (!clear(s.c[0], s.c[2], top)) continue;
-      posts.push([s.c[0], top, s.c[2]]);
+    // pins (brass) with a domed head
+    const pins = new THREE.InstancedMesh(pinGeo, pinMat, course.pins.length);
+    const heads = new THREE.InstancedMesh(headGeo, pinMat, course.pins.length);
+    course.pins.forEach((p, i) => {
+      q.set(...p.quat);
+      m4.compose(v.set(...p.pos), q, sv.set(p.r, p.hh, p.r));
+      pins.setMatrixAt(i, m4);
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+      m4.compose(v.set(...p.pos).addScaledVector(up, p.hh), q, sv.set(p.r * 1.5, p.r * 1.2, p.r * 1.5));
+      heads.setMatrixAt(i, m4);
+    });
+    tg.add(shadowy(pins), shadowy(heads));
+
+    // boxes: caps and stop in wood, the gate painted red
+    for (const b of course.boxes) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(b.half[0] * 2, b.half[1] * 2, b.half[2] * 2), b.id === 'gate' ? gateMat : woodMat);
+      m.position.set(...b.pos);
+      m.quaternion.set(...b.quat);
+      tg.add(shadowy(m));
+      if (b.id === 'gate') {
+        gateMesh = m;
+        gateBox = b;
+      }
     }
-  }
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    const x = F.center[0] + Math.cos(a) * (F.R + 0.012);
-    const z = F.center[2] + Math.sin(a) * (F.R + 0.012);
-    if (clear(x, z, F.center[1])) posts.push([x, F.center[1] + F.wall * 0.5, z]);
-  }
-  const postMesh = new THREE.InstancedMesh(postGeo, woodMat, posts.length);
-  posts.forEach(([x, top, z], i) => {
-    const h = top - course.floorY;
-    m4.compose(v.set(x, course.floorY + h / 2, z), q.identity(), sv.set(1, h, 1));
-    postMesh.setMatrixAt(i, m4);
-  });
-  group.add(shadowy(postMesh));
 
-  // table
-  const table = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), tableMat);
-  table.rotation.x = -Math.PI / 2;
-  table.position.set(F.center[0], course.floorY, F.center[2]);
-  table.receiveShadow = true;
-  tableMat.map = woodTexture(THREE, { planks: 6 });
-  tableMat.map.repeat.set(4, 16);
-  tableMat.map.rotation = Math.PI / 2;
-  group.add(table);
+    // finish line: checkered strip across run B
+    const fq = sampleAt(course.runs.B, course.finish.s);
+    const finish = new THREE.Mesh(new THREE.PlaneGeometry(0.016, fq.w), checkerMat);
+    finish.position.set(...runPoint(course.runs.B, course.finish.s, 0, 0.0006));
+    const basis = new THREE.Matrix4().makeBasis(new THREE.Vector3(...fq.f), new THREE.Vector3(...fq.right).negate(), new THREE.Vector3(...fq.up));
+    finish.quaternion.setFromRotationMatrix(basis);
+    finish.receiveShadow = true;
+    tg.add(finish);
+
+    // posts under the channels and the funnel (skipped where they would pierce a lower channel)
+    const allRuns = Object.values(course.runs);
+    const posts = [];
+    const clear = (x, z, yTop) =>
+      allRuns.every((run) => run.every((s) => s.c[1] > yTop - 0.02 || Math.hypot(s.c[0] - x, s.c[2] - z) > s.w / 2 + 0.03)) &&
+      (yTop < F.center[1] - 0.02 || Math.hypot(x - F.center[0], z - F.center[2]) > F.R + 0.03);
+    for (const run of allRuns) {
+      const L = run.at(-1).s;
+      const n = Math.max(2, Math.round(L / 0.45));
+      for (let i = 0; i <= n; i++) {
+        const s = sampleAt(run, (L * i) / n);
+        const top = s.c[1] - 0.01;
+        if (!clear(s.c[0], s.c[2], top)) continue;
+        posts.push([s.c[0], top, s.c[2]]);
+      }
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const x = F.center[0] + Math.cos(a) * (F.R + 0.012);
+      const z = F.center[2] + Math.sin(a) * (F.R + 0.012);
+      if (clear(x, z, F.center[1])) posts.push([x, F.center[1] + F.wall * 0.5, z]);
+    }
+    const postMesh = new THREE.InstancedMesh(postGeo, woodMat, posts.length);
+    posts.forEach(([x, top, z], i) => {
+      const h = top - course.floorY;
+      m4.compose(v.set(x, course.floorY + h / 2, z), q.identity(), sv.set(1, h, 1));
+      postMesh.setMatrixAt(i, m4);
+    });
+    tg.add(shadowy(postMesh));
+
+    // table
+    const table = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), tableMat);
+    table.rotation.x = -Math.PI / 2;
+    table.position.set(F.center[0], course.floorY, F.center[2]);
+    table.receiveShadow = true;
+    tg.add(table);
+  };
+  buildTrack(initialCourse ?? buildCourse());
 
   // marbles
   const play = createPlayback(THREE);
@@ -313,7 +329,11 @@ export function createMarbleScene(THREE, { scene, renderer, camera, settings }) 
 
   const look = new THREE.Vector3();
   return {
-    course,
+    get course() {
+      return course;
+    },
+    /** show another course (after ⚙ Track re-ran the race) */
+    setCourse: buildTrack,
     /** where the camera looks at (for the shadow box) */
     update(t, target) {
       recolor();

@@ -1,5 +1,6 @@
 // Marble Run – the page: a fixed 1080×1920 picture (YouTube Short) fitted into the window, the player bar,
-// the sound in sync with the picture, ⚙ (lil-gui) for camera and look, a free camera (C).
+// the sound in sync with the picture, ⚙ (lil-gui) for camera, look and the track (re-runs the race in the page),
+// a free camera (C).
 // Time t is the only state: everything (marbles, gate, camera) is computed from t, so scrubbing, pause,
 // screenshots (tools/snap.mjs) and rendering (tools/render.mjs, window.__stage.advanceTo) all agree.
 // URL: ?w=540 – render width (height follows 9:16), ?sound=0, ?auto=0 (camera from the free camera).
@@ -8,7 +9,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import GUI from 'lil-gui';
 import { createMarbleScene } from './race/scene.js';
 import { createAutoCam } from './race/autocam.js';
-import { DURATION } from './race/playback.js';
+import { DURATION, setRecording } from './race/playback.js';
+import { TRACK, buildCourse } from './race/track.js';
+import { encodeWav } from './race/sim.js';
 
 const url = new URLSearchParams(location.search);
 const W = +(url.get('w') ?? 1080);
@@ -58,7 +61,7 @@ settings.folder('camera', 'Camera', CAM, {
 });
 
 const world = createMarbleScene(THREE, { scene, renderer, camera, settings });
-const autoCam = createAutoCam(THREE, CAM);
+let autoCam = createAutoCam(THREE, CAM);
 
 // ---------------------------------------------------------------- time and sound
 let t = 0;
@@ -135,6 +138,89 @@ addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 
+// ---------------------------------------------------------------- ⚙ Track: change the course, re-run the physics here
+// The same simulation as `npm run bake` (sim.js), in a worker. Not saved: "copy values" → into TRACK in track.js
+// (or `npm run bake -- --track '<values>'`).
+const T = { ...TRACK };
+const trackGui = gui.addFolder('Track (re-run the race)');
+trackGui.close();
+const TRACK_UI = {
+  startSlope: ['first straight slope [°]', 0.5, 10, 0.1],
+  straightSlope: ['straights slope [°]', 0.5, 10, 0.1],
+  hairpinSlope: ['hairpins slope [°]', 0.5, 8, 0.1],
+  hairpinBank: ['hairpins banking [°]', 0, 30, 1],
+  pegSlope: ['pegboard slope [°]', 4, 30, 0.5],
+  pegRows: ['pegboard rows', 2, 12, 1],
+  bendSlope: ['bend into the funnel slope [°]', 1, 10, 0.1],
+  funnelK: ['funnel depth (more = shorter spin)', 0.006, 0.03, 0.001],
+  sSlope: ['S-bends slope [°]', 0.5, 10, 0.1],
+  finishSlope: ['finish straight slope [°]', 0.5, 8, 0.1],
+};
+const trackCtl = Object.entries(TRACK_UI).map(([k, [label, min, max, step]]) => trackGui.add(T, k, min, max, step).name(label));
+const status = document.createElement('div');
+status.id = 'status';
+document.body.appendChild(status);
+let worker = null;
+let audioUrl = null;
+const say = (html, hideIn) => {
+  status.innerHTML = html;
+  status.hidden = !html;
+  clearTimeout(say.timer);
+  if (hideIn) say.timer = setTimeout(() => (status.hidden = true), hideIn);
+};
+const esc = (x) => String(x).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+const TA = {
+  rerun() {
+    if (worker) return;
+    const course = buildCourse(T);
+    paused = true;
+    audio.pause();
+    say('Simulating… 0.0 s');
+    worker = new Worker(new URL('./race/bake.worker.js', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }) => {
+      if (data.progress) {
+        const p = data.progress;
+        say(p.sound ? 'Synthesising the sound…' : `Simulating… ${p.t.toFixed(1)} s of the race${p.doneAt ? ' – all in' : ''}`);
+        return;
+      }
+      worker.terminate();
+      worker = null;
+      if (data.error) return say(`Re-run failed:<br><small>${esc(data.error.split('\n')[0])}</small>`, 8000);
+      setRecording(data.rec);
+      world.setCourse(course);
+      autoCam = createAutoCam(THREE, CAM, course);
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      audioUrl = URL.createObjectURL(new Blob([encodeWav(data.sound)], { type: 'audio/wav' }));
+      audio.src = audioUrl;
+      $('seek').max = DURATION;
+      seek(0);
+      const rows = data.order.map((o, i) => `${i + 1}. ${o.name} – ${o.finish != null ? `${o.finish.toFixed(2)} s` : '<b>LOST</b>'}`);
+      say(`New race, ${DURATION.toFixed(1)} s<br>${rows.join('<br>')}`, 8000);
+    };
+    worker.onerror = (e) => {
+      worker?.terminate();
+      worker = null;
+      say(`Re-run failed: ${esc(e.message || 'worker error')}`, 8000);
+    };
+    worker.postMessage({ track: { ...T } });
+  },
+  reset() {
+    Object.assign(T, TRACK);
+    trackCtl.forEach((c) => c.updateDisplay());
+  },
+  copy() {
+    const changed = Object.fromEntries(Object.entries(T).filter(([k, v]) => v !== TRACK[k]));
+    const text = JSON.stringify(changed);
+    navigator.clipboard?.writeText(text).then(
+      () => say(`Copied: ${esc(text)}`, 4000),
+      () => say(`Values: ${esc(text)}`, 10000),
+    ) ?? say(`Values: ${esc(text)}`, 10000);
+  },
+};
+trackGui.add(TA, 'rerun').name('▶ re-run the race');
+trackGui.add(TA, 'reset').name('reset to the code values');
+trackGui.add(TA, 'copy').name('copy values');
+
 // ---------------------------------------------------------------- loop (the picture follows the sound while playing)
 let driven = false; // snap/render drive time themselves
 function tick(now) {
@@ -158,7 +244,9 @@ requestAnimationFrame(tick);
 
 // for tools/snap.mjs and tools/render.mjs
 window.__stage = {
-  duration: DURATION,
+  get duration() {
+    return DURATION;
+  },
   advanceTo(time) {
     driven = true;
     paused = true;

@@ -8,8 +8,8 @@ import { buildCourse, funnelShape } from './track.js';
 
 const RATE = 30; // camera samples per second
 
-export function createAutoCam(THREE, P) {
-  const course = buildCourse();
+export function createAutoCam(THREE, P, course = buildCourse()) {
+
   const { A, B } = course.runs;
   const F = course.funnel;
   const fy = funnelShape(F);

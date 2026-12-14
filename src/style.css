@@ -8,3 +8,5 @@ html, body { margin: 0; height: 100%; background: #141210; color: #eee; font: 14
 #time { font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; }
 body.hide #bar, body.hide .lil-gui { display: none; }
 body.hide #view { inset: 0; }
+#status { position: fixed; left: 12px; top: 12px; max-width: min(360px, 80vw); padding: 10px 14px; background: #1d1a17ee; border-radius: 8px; line-height: 1.5; z-index: 10; }
+#status[hidden] { display: none; }

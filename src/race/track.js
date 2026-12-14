@@ -307,21 +307,36 @@ function boxOn(run, s, { x = 0, y, half, kind = 'wood', id }) {
   return { id, kind, pos, half, quat: basisQuat(q.f, q.up, q.right), frame: { f: q.f, up: q.up, right: q.right } };
 }
 
-export function buildCourse() {
+/** adjustable course parameters (⚙ Track); slopes and banking in degrees */
+export const TRACK = {
+  startSlope: 3.5, // the long narrowing straight after the gate
+  hairpinSlope: 2.5,
+  hairpinBank: 12,
+  straightSlope: 3, // the straights between and after the hairpins
+  pegSlope: 14, // the pegboard
+  pegRows: 8,
+  bendSlope: 4, // the bend and run into the funnel
+  funnelK: 0.015, // funnel depth: higher = steeper wall, the marbles circle shorter
+  sSlope: 4, // S-bends after the funnel
+  finishSlope: 2,
+};
+
+export function buildCourse(opts = {}) {
+  const T = { ...TRACK, ...opts };
   // ---- run A: start → narrowing straight → two hairpins → pegboard → bend → over the funnel
   const A = buildRun([0, 1.6, 0], 0, [
     { len: 0.26, slope: 3, w: 0.17, h: 0.035, tag: 'start' },
-    { len: 0.9, slope: 3.5, w1: 0.075 },
-    { len: 0.15, slope: 3, h: 0.04 },
-    { turn: 180, r: 0.22, slope: 2.5, bank: 12, tag: 'hairpin1' },
-    { len: 0.85, slope: 3 },
-    { turn: -180, r: 0.22, slope: 2.5, bank: 12, tag: 'hairpin2' },
-    { len: 0.2, slope: 3, w1: 0.26 },
-    { len: 0.6, slope: 14, tag: 'pegboard' },
-    { len: 0.22, slope: 6, w1: 0.075 },
-    { len: 0.1, slope: 5 },
-    { turn: 90, r: 0.3, slope: 4, bank: 14 },
-    { len: 0.45, slope: 4, tag: 'toFunnel' },
+    { len: 0.9, slope: T.startSlope, w1: 0.075 },
+    { len: 0.15, slope: T.straightSlope, h: 0.04 },
+    { turn: 180, r: 0.22, slope: T.hairpinSlope, bank: T.hairpinBank, tag: 'hairpin1' },
+    { len: 0.85, slope: T.straightSlope },
+    { turn: -180, r: 0.22, slope: T.hairpinSlope, bank: T.hairpinBank, tag: 'hairpin2' },
+    { len: 0.2, slope: T.straightSlope, w1: 0.26 },
+    { len: 0.6, slope: T.pegSlope, tag: 'pegboard' },
+    { len: 0.22, slope: T.bendSlope + 2, w1: 0.075 },
+    { len: 0.1, slope: T.bendSlope + 1 },
+    { turn: 90, r: 0.3, slope: T.bendSlope, bank: 14 },
+    { len: 0.45, slope: T.bendSlope, tag: 'toFunnel' },
   ]);
 
   // pegboard pins: staggered rows across the steep part
@@ -330,7 +345,7 @@ export function buildCourse() {
   const pegEnd = A.findLastIndex((q) => q.tag === 'pegboard');
   const s0 = A[pegStart].s + 0.07;
   const s1 = A[pegEnd].s - 0.07;
-  const rows = 8;
+  const rows = Math.max(2, Math.round(T.pegRows));
   for (let i = 0; i < rows; i++) {
     const s = s0 + ((s1 - s0) * i) / (rows - 1);
     const q = sampleAt(A, s);
@@ -346,7 +361,7 @@ export function buildCourse() {
 
   // ---- vortex funnel: the run ends tangentially inside the rim, a bit above the rim wall
   const endA = A[A.length - 1];
-  const F = { R: 0.24, rh: 0.02, rc: 0.06, k: 0.015, wall: 0.035, tube: 0.12 };
+  const F = { R: 0.24, rh: 0.02, rc: 0.06, k: T.funnelK, wall: 0.035, tube: 0.12 };
   const rEntry = F.R - 0.035;
   const leftA = mul(endA.right, -1);
   const horiz = norm([leftA[0], 0, leftA[2]]);
@@ -360,12 +375,12 @@ export function buildCourse() {
   const yawB = Math.atan2(endA.f[2], endA.f[0]) + Math.PI / 2;
   const B = buildRun(add(startB, [-Math.cos(yawB) * 0.042, 0, -Math.sin(yawB) * 0.042]), yawB, [
     { len: 0.12, slope: 5, w: 0.075, h: 0.07, tag: 'catch' },
-    { len: 0.23, slope: 4, h: 0.04 },
-    { turn: -70, r: 0.32, slope: 4, bank: 14 },
-    { turn: 140, r: 0.32, slope: 4, bank: 14 },
-    { turn: -70, r: 0.32, slope: 4, bank: 14 },
-    { len: 0.3, slope: 3, w1: 0.05 },
-    { len: 0.9, slope: 2, tag: 'finish' },
+    { len: 0.23, slope: T.sSlope, h: 0.04 },
+    { turn: -70, r: 0.32, slope: T.sSlope, bank: 14 },
+    { turn: 140, r: 0.32, slope: T.sSlope, bank: 14 },
+    { turn: -70, r: 0.32, slope: T.sSlope, bank: 14 },
+    { len: 0.3, slope: (T.sSlope + T.finishSlope) / 2, w1: 0.05 },
+    { len: 0.9, slope: T.finishSlope, tag: 'finish' },
   ]);
   const finishS = B[B.findIndex((q) => q.tag === 'finish')].s + 0.15;
 

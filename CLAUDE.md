@@ -9,6 +9,8 @@ Użytkownikowi chodzi o REALISTYCZNE zachowanie kulek, grafika jest drugorzędna
   i odbicie wg materiałów `MAT`) → `src/race/data/race.json` (pozycje i obroty 120 kl./s, int16 base64, kolejność na mecie)
   + `public/race.mp3` (dźwięk syntetyzowany z kontaktów: szkło–szkło, szkło–drewno, kołki, lejek, toczenie; wymaga ffmpeg).
   Strona tylko odtwarza nagranie (`playback.js`), więc przewijanie, zrzuty i render dają ten sam wyścig.
+  Fizyka i dźwięk są w `src/race/sim.js` (wspólne dla `bake.mjs` i strony). `npm run bake -- --track '{"startSlope":3}'`
+  nadpisuje parametry `TRACK` z `track.js`.
 - Fizyka jest chaotyczna: każda zmiana toru = inny wyścig, kulka może wylecieć. Po zmianie toru: `npm run bake`,
   przeczytać raport (kolejność, LOST), poprawiać, aż wszystkie dojadą.
 - `src/race/track.js` – tor jako czyste dane (wspólny dla fizyki i obrazu): rynny „żółwiem” z kawałków (prosta / łuk,
@@ -19,7 +21,9 @@ Użytkownikowi chodzi o REALISTYCZNE zachowanie kulek, grafika jest drugorzędna
 - `src/race/autocam.js` – automatyczna kamera: patrzy na czołową grupę (postęp wzdłuż toru), od tyłu i z góry (w 9:16 tor
   idzie pionowo), nad lejkiem wyżej, omija zasłonięcia, na mecie stałe ujęcie ostatniej prostej. Funkcja t.
 - `src/main.js` – strona: odtwarzacz (Spacja, ←/→ 2 s, Shift 0,1 s, Home, C – wolna kamera, H – sam obraz), ⚙ lil-gui
-  (kamera, wygląd – NIE zapisuje się; dobre wartości przepisać do kodu), `window.__stage.advanceTo(t)` dla narzędzi.
+  (kamera, wygląd, tor – NIE zapisuje się; dobre wartości przepisać do kodu), `window.__stage.advanceTo(t)` dla narzędzi.
+  ⚙ Track: suwaki parametrów `TRACK` + „re-run the race” – ta sama fizyka w Web Workerze (`bake.worker.js`, ok. 15 s),
+  wynik identyczny z `npm run bake`; „copy values” daje JSON do `TRACK` albo do `--track`.
 
 ## Polecenia
 - `npm run dev` – http://localhost:5173 (`?w=540` – mniejszy kadr, `?sound=0`, `?auto=0`).

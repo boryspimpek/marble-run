@@ -311,14 +311,14 @@ export function buildCourse() {
   // ---- run A: start → narrowing straight → two hairpins → pegboard → bend → over the funnel
   const A = buildRun([0, 1.6, 0], 0, [
     { len: 0.26, slope: 3, w: 0.17, h: 0.035, tag: 'start' },
-    { len: 0.9, slope: 7, w1: 0.075 },
-    { len: 0.15, slope: 6, h: 0.04 },
-    { turn: 180, r: 0.22, slope: 4, bank: 16, tag: 'hairpin1' },
-    { len: 0.85, slope: 6 },
-    { turn: -180, r: 0.22, slope: 4, bank: 16, tag: 'hairpin2' },
-    { len: 0.2, slope: 6, w1: 0.26 },
-    { len: 0.6, slope: 20, tag: 'pegboard' },
-    { len: 0.22, slope: 9, w1: 0.075 },
+    { len: 0.9, slope: 3.5, w1: 0.075 },
+    { len: 0.15, slope: 3, h: 0.04 },
+    { turn: 180, r: 0.22, slope: 2.5, bank: 12, tag: 'hairpin1' },
+    { len: 0.85, slope: 3 },
+    { turn: -180, r: 0.22, slope: 2.5, bank: 12, tag: 'hairpin2' },
+    { len: 0.2, slope: 3, w1: 0.26 },
+    { len: 0.6, slope: 14, tag: 'pegboard' },
+    { len: 0.22, slope: 6, w1: 0.075 },
     { len: 0.1, slope: 5 },
     { turn: 90, r: 0.3, slope: 4, bank: 14 },
     { len: 0.45, slope: 4, tag: 'toFunnel' },
@@ -360,7 +360,7 @@ export function buildCourse() {
   const yawB = Math.atan2(endA.f[2], endA.f[0]) + Math.PI / 2;
   const B = buildRun(add(startB, [-Math.cos(yawB) * 0.042, 0, -Math.sin(yawB) * 0.042]), yawB, [
     { len: 0.12, slope: 5, w: 0.075, h: 0.07, tag: 'catch' },
-    { len: 0.23, slope: 7, h: 0.04 },
+    { len: 0.23, slope: 4, h: 0.04 },
     { turn: -70, r: 0.32, slope: 4, bank: 14 },
     { turn: 140, r: 0.32, slope: 4, bank: 14 },
     { turn: -70, r: 0.32, slope: 4, bank: 14 },

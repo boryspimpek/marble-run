@@ -1,340 +1,282 @@
-// The picture: the course from track.js (wooden channels, the vortex funnel, brass pins, gate, stops,
-// posts), a table to stand on, studio light with soft shadows and glass marbles placed from the baked recording.
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildCourse, runVisual, funnelSurface, lathe, funnelShape, gateLift, sampleAt, runPoint, BALL_R, MARBLES } from './track.js';
-import { N, createPlayback } from './playback.js';
+// The picture: the course as cartoon toys (toon.js materials, post.js outlines) in a child's room, glass marbles and
+// moving props placed from the baked recording. Every zone has its own builder in view/.
+import { buildCourse } from './course.js';
+import { runVisual, sampleAt, runPoint, basisQuat, tagRange } from './geometry.js';
+import { N, SIM, createPlayback, createPropPlayback } from './playback.js';
+import { toon, ToyBuilder, PAL, U, rbox } from './toon.js';
+import { createPost } from './post.js';
+import { createMarbles } from './view/marbles.js';
+import { roadMaterial, plankMaterial, meadowMaterial, logMaterial, neonMaterial, floorMaterial, deskMaterial, feltMaterial } from './view/surfaces.js';
+import { brickPillar, tree, crayon, house, car, book, cyl } from './view/toys.js';
+import { buildRaceView } from './view/race.js';
+import { buildForestView } from './view/forest.js';
+import { buildSpaceView } from './view/space.js';
+import { buildFinishView } from './view/finish.js';
+import { buildRoomView } from './view/room.js';
 
-export const LOOK = {
-  wood: 0xe2c08d,
-  funnel: 0x1f8f9a,
-  pins: 0xd6a548,
-  gate: 0xc8312b,
-  table: 0x6b4a33,
-  background: 0x2b2623,
-  sun: 3.2,
-  env: 0.55,
-  marbleGloss: 0.06,
-};
+export const LOOK = { background: 0x9fd4e8, sun: 2.35, ambient: 1.5, ambientColor: 0xcabfe6, line: 1, saturation: 1.08, glow: 0, spaceAmbient: 0x8478e0, spaceLight: 1.15, spaceGlow: 0.5 };
 
-// ---------------------------------------------------------------- canvas textures
-function woodTexture(THREE, { planks = 0 } = {}) {
-  const c = document.createElement('canvas');
-  c.width = 2048;
-  c.height = 512;
-  const g = c.getContext('2d');
-  g.fillStyle = '#d8d8d8';
-  g.fillRect(0, 0, c.width, c.height);
-  let seed = planks ? 99 : 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  // broad soft bands (growth rings seen from the side), then fine straight grain lines along u
-  for (let i = 0; i < 26; i++) {
-    const y = rnd() * c.height;
-    const h = 6 + rnd() * 30;
-    const grd = g.createLinearGradient(0, y - h, 0, y + h);
-    const a = 0.05 + rnd() * 0.12;
-    grd.addColorStop(0, 'rgba(120,90,60,0)');
-    grd.addColorStop(0.5, `rgba(120,90,60,${a})`);
-    grd.addColorStop(1, 'rgba(120,90,60,0)');
-    g.fillStyle = grd;
-    g.fillRect(0, y - h, c.width, 2 * h);
-  }
-  for (let i = 0; i < 420; i++) {
-    const y0 = rnd() * c.height;
-    const amp = 0.4 + rnd() * 1.6;
-    const fr = 0.5 + rnd() * 2;
-    const ph = rnd() * 6.28;
-    g.strokeStyle = `rgba(110,80,50,${0.05 + rnd() * 0.16})`;
-    g.lineWidth = 0.5 + rnd() * 1.4;
-    g.beginPath();
-    const x0 = rnd() * c.width * 0.3;
-    const x1 = x0 + c.width * (0.4 + rnd() * 0.9);
-    for (let x = x0; x <= x1; x += 16) {
-      const y = y0 + Math.sin((x / c.width) * fr * 6.28 + ph) * amp;
-      if (x > x0) g.lineTo(x, y);
-      else g.moveTo(x, y);
-    }
-    g.stroke();
-  }
-  // a few small knots/pores
-  for (let i = 0; i < 300; i++) {
-    g.fillStyle = `rgba(90,60,40,${0.1 + rnd() * 0.2})`;
-    g.fillRect(rnd() * c.width, rnd() * c.height, 2 + rnd() * 6, 1);
-  }
-  if (planks) {
-    // plank seams across v and staggered butt joints
-    const n = planks;
-    for (let k = 0; k < n; k++) {
-      const y = (k / n) * c.height;
-      g.fillStyle = 'rgba(30,18,10,0.55)';
-      g.fillRect(0, y, c.width, 2);
-      const x = rnd() * c.width;
-      g.fillRect(x, y, 2, c.height / n);
-    }
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+// the light of the single zones: [colour, strength] of the sun and of the shade, where the sun stands. `from` = the race
+// time at which it begins to change and how long that takes (hidden by the book gate and by the dark of the space zone)
+const MOODS = [
+  { dir: [-0.5, 1, 0.42] }, // race: clear morning (the values of LOOK)
+  { from: [SIM.passes?.out?.[0] ?? 1e9, 2.6], sun: [0xffdf9c, 2.55], shade: [0xb3b2ec, 1.5], dir: [0.1, 1, -0.5] }, // forest: warm low sun
+  { from: [SIM.passes?.toHole?.[0] ?? 1e9, 1], sun: [0xfff0d6, 2.5], shade: [0xd3c2ea, 1.55], dir: [0.45, 1, 0.38] }, // finish: the window of the room
+];
+
+/** a run drawn with low edges from piece `from` to piece `to`, so that the marbles show (the physics keeps the full walls);
+ *  in the forest the zone draws a see-through railing there instead */
+function lowWalls(run, [from, to, h = 0.0065], ease = 0.05) {
+  const a = tagRange(run, from)[0];
+  const b = tagRange(run, to)[1];
+  return run.map((q) => {
+    const u = Math.max(0, Math.min(1, Math.min(q.s - a, b - q.s) / ease));
+    return { ...q, h: q.h + (h - q.h) * u * u * (3 - 2 * u) };
+  });
 }
 
-/** swirl marble: base colour with white and dark ribbons twisting round the ball (shows the rolling) */
-function marbleTexture(THREE, color) {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 256;
-  const g = c.getContext('2d');
-  const base = new THREE.Color(color);
-  g.fillStyle = `#${base.getHexString()}`;
-  g.fillRect(0, 0, c.width, c.height);
-  const ribbon = (col, width, phase, alpha) => {
-    g.strokeStyle = col;
-    g.globalAlpha = alpha;
-    g.lineWidth = width;
-    g.lineCap = 'round';
-    for (let k = -1; k <= 1; k++) {
-      g.beginPath();
-      for (let x = 0; x <= c.width; x += 4) {
-        const y = c.height / 2 + Math.sin((x / c.width) * Math.PI * 4 + phase) * c.height * 0.3 + k * c.width;
-        if (x) g.lineTo(x, y);
-        else g.moveTo(x, y);
-      }
-      g.stroke();
-    }
-  };
-  ribbon('#ffffff', 26, 0, 0.85);
-  ribbon('#ffffff', 8, 1.3, 0.9);
-  ribbon(`#${base.clone().multiplyScalar(0.35).getHexString()}`, 18, 2.6, 0.6);
-  g.globalAlpha = 1;
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
-}
-
-function checkerTexture(THREE) {
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 256;
-  const g = c.getContext('2d');
-  for (let y = 0; y < 8; y++) for (let x = 0; x < 2; x++) {
-    g.fillStyle = (x + y) % 2 ? '#111' : '#f4f4f4';
-    g.fillRect(x * 32, y * 32, 32, 32);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.magFilter = THREE.NearestFilter;
-  return tex;
-}
-
-// ---------------------------------------------------------------- scene
-export function createMarbleScene(THREE, { scene, renderer, camera, settings }) {
+export function createMarbleScene(THREE, { scene, renderer, camera, settings, width, height, ss = 1, hides }) {
   const P = { ...LOOK };
-  const group = new THREE.Group();
-  scene.add(group);
+  const root = new THREE.Group();
+  const group = new THREE.Group(); // the room with the first two zones; the space zone is separate (view/space.js)
+  root.add(group);
+  scene.add(root);
   const course = buildCourse();
-
-  // light and environment
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  const prevEnv = scene.environment;
-  const prevBg = scene.background;
-  scene.environment = envTex;
   scene.background = new THREE.Color(P.background);
-  const prevShadow = renderer.shadowMap.enabled;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  const hemi = new THREE.HemisphereLight(0xfff4e6, 0x3a2c22, 0.6);
-  const sun = new THREE.DirectionalLight(0xfff1dd, P.sun);
+  const post = createPost(THREE, renderer, width, height, { ss });
+
+  // flat coloured ambient (= the colour of the shadows) and one sun
+  const ambient = new THREE.AmbientLight(P.ambientColor, P.ambient);
+  const sun = new THREE.DirectionalLight(0xfff3dc, P.sun);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
   sun.shadow.bias = -0.0002;
-  sun.shadow.normalBias = 0.002;
+  sun.shadow.normalBias = 0.0012;
+  sun.shadow.radius = 1.2;
   const sc = sun.shadow.camera;
-  sc.left = sc.bottom = -0.9;
-  sc.right = sc.top = 0.9;
+  sc.left = sc.bottom = -1;
+  sc.right = sc.top = 1;
   sc.near = 0.1;
-  sc.far = 8;
-  const SUN_DIR = new THREE.Vector3(-0.55, 1, 0.35).normalize();
-  group.add(hemi, sun, sun.target);
-
-  // materials
-  const wood = woodTexture(THREE);
-  const woodMat = new THREE.MeshStandardMaterial({ color: P.wood, map: wood, roughness: 0.55, metalness: 0 });
-  const funnelMat = new THREE.MeshPhysicalMaterial({ color: P.funnel, roughness: 0.18, clearcoat: 0.8, clearcoatRoughness: 0.1, side: THREE.DoubleSide });
-  const pinMat = new THREE.MeshStandardMaterial({ color: P.pins, roughness: 0.28, metalness: 1 });
-  const gateMat = new THREE.MeshStandardMaterial({ color: P.gate, roughness: 0.45 });
-  const tableMat = new THREE.MeshStandardMaterial({ color: P.table, map: wood, roughness: 0.7 });
-  wood.repeat.set(1, 1);
+  sc.far = 12;
+  // in the dark under the desk: a cool light without shadows
+  const moon = new THREE.DirectionalLight(0xc4ccff, 0);
+  root.add(ambient, sun, sun.target, moon, moon.target);
 
   const shadowy = (m) => ((m.castShadow = true), (m.receiveShadow = true), m);
-  const geomFrom = ({ positions, uvs, indices }) => {
+  const geomFrom = ({ positions, trk, face, indices }) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    if (uvs) g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    g.setAttribute('trk', new THREE.BufferAttribute(trk, 4));
+    g.setAttribute('face', new THREE.BufferAttribute(face, 1));
     g.setIndex(new THREE.BufferAttribute(indices, 1));
     g.computeVertexNormals();
     return g;
   };
+  const plastic = toon(THREE, { vertexColors: true, gloss: 0.9 });
+  const flat = toon(THREE, { vertexColors: true });
 
   // channels
-  for (const run of Object.values(course.runs)) group.add(shadowy(new THREE.Mesh(geomFrom(runVisual(run)), woodMat)));
+  const looks = { road: roadMaterial(THREE), planks: plankMaterial(THREE), meadow: meadowMaterial(THREE), log: logMaterial(THREE), neon: neonMaterial(THREE) };
+  for (const r of course.runs) if (!r.ghost) (r.space ? root : group).add(shadowy(new THREE.Mesh(geomFrom(runVisual(r.railing ? lowWalls(r.run, r.railing) : r.run)), looks[r.look])));
 
-  // funnel: inner surface (both sides drawn), a rounded rim and a shell under it
-  const F = course.funnel;
-  const fy = funnelShape(F);
-  group.add(shadowy(new THREE.Mesh(geomFrom(funnelSurface(F, { segments: 160, rings: 60 })), funnelMat)));
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(F.R + 0.003, 0.004, 12, 160), funnelMat);
-  rim.rotation.x = Math.PI / 2;
-  rim.position.set(F.center[0], F.center[1] + F.wall, F.center[2]);
-  group.add(shadowy(rim));
-  // the tube under the funnel: a slightly wider outer sleeve so it reads as solid
-  const tubeBottom = fy(F.rh) - F.tube;
-  const sleeve = lathe(F.center, [{ r: F.rh + 0.004, y: fy(F.rh) + 0.01 }, { r: F.rh + 0.004, y: tubeBottom }], 48, { outward: true });
-  group.add(shadowy(new THREE.Mesh(geomFrom(sleeve), funnelMat)));
+  /** solid top (desk, shelf, floor) under a point */
+  /** height of the ground under (x, z); y – only grounds below this height (the last straight starts under the desk) */
+  const floorAt = (x, z, y = Infinity) => course.grounds.find((g) => g.y < y && x > g.x[0] && x < g.x[1] && z > g.z[0] && z < g.z[1])?.y ?? course.floorY;
 
-  // pins (brass) with a domed head
-  const pinGeo = new THREE.CylinderGeometry(1, 1, 2, 20);
-  const pins = new THREE.InstancedMesh(pinGeo, pinMat, course.pins.length);
-  const headGeo = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-  const heads = new THREE.InstancedMesh(headGeo, pinMat, course.pins.length);
-  const m4 = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const v = new THREE.Vector3();
-  const sv = new THREE.Vector3();
-  course.pins.forEach((p, i) => {
-    q.set(...p.quat);
-    m4.compose(v.set(...p.pos), q, sv.set(p.r, p.hh, p.r));
-    pins.setMatrixAt(i, m4);
-    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
-    m4.compose(v.set(...p.pos).addScaledVector(up, p.hh), q, sv.set(p.r * 1.5, p.r * 1.2, p.r * 1.5));
-    heads.setMatrixAt(i, m4);
-  });
-  group.add(shadowy(pins), shadowy(heads));
+  const views = [buildRaceView(THREE, { course, plastic, floorAt }), buildForestView(THREE, { course, plastic, matte: flat, floorAt, hides }), buildFinishView(THREE, { course, plastic, matte: flat }), buildRoomView(THREE, { plastic, matte: flat })];
+  views.forEach((v) => group.add(v.group));
+  const space = buildSpaceView(THREE, { course, plastic, matte: flat });
+  root.add(space.inside, space.shell, space.deep);
 
-  // boxes: caps and stop in wood, the gate painted red
-  let gateMesh = null;
-  let gateBox = null;
-  for (const b of course.boxes) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(b.half[0] * 2, b.half[1] * 2, b.half[2] * 2), b.id === 'gate' ? gateMat : woodMat);
-    m.position.set(...b.pos);
-    m.quaternion.set(...b.quat);
-    group.add(shadowy(m));
-    if (b.id === 'gate') {
-      gateMesh = m;
-      gateBox = b;
-    }
-  }
-
-  // finish line: checkered strip across run B
-  const fq = sampleAt(course.runs.B, course.finish.s);
-  const finish = new THREE.Mesh(new THREE.PlaneGeometry(0.016, fq.w), new THREE.MeshStandardMaterial({ map: checkerTexture(THREE), roughness: 0.6 }));
-  finish.position.set(...runPoint(course.runs.B, course.finish.s, 0, 0.0006));
-  const basis = new THREE.Matrix4().makeBasis(new THREE.Vector3(...fq.f), new THREE.Vector3(...fq.right).negate(), new THREE.Vector3(...fq.up));
-  finish.quaternion.setFromRotationMatrix(basis);
-  finish.receiveShadow = true;
-  group.add(finish);
-
-  // posts under the channels and the funnel (skipped where they would pierce a lower channel)
-  const allRuns = Object.values(course.runs);
-  const postGeo = new THREE.BoxGeometry(0.018, 1, 0.018);
-  const posts = [];
-  const clear = (x, z, yTop) =>
-    allRuns.every((run) => run.every((s) => s.c[1] > yTop - 0.02 || Math.hypot(s.c[0] - x, s.c[2] - z) > s.w / 2 + 0.03)) &&
-    (yTop < F.center[1] - 0.02 || Math.hypot(x - F.center[0], z - F.center[2]) > F.R + 0.03);
-  for (const run of allRuns) {
+  // pillars of bricks under the channels (skipped where they would pierce a lower one or the railway)
+  const b = new ToyBuilder(THREE);
+  const rail = course.fixed.find((f) => f.look === 'railway');
+  const clear = (x, z, yTop, margin = 0.032) =>
+    course.runs.every(({ run, space: wide }) => run.every((s, i) => i % 3 || s.c[1] > yTop - 0.02 || s.c[1] < floorAt(x, z) - 0.02 || Math.hypot(s.c[0] - x, s.c[2] - z) > s.w / 2 + margin + (wide ? 0.09 : 0))) &&
+    !(Math.abs(x - rail.pos[0]) < 0.06 && z < 2 && floorAt(x, z) > 0.1 && yTop > rail.pos[1] - 0.02);
+  const desk = course.grounds[0];
+  let k = 0;
+  const stands = [];
+  for (const { run, pillar } of course.runs) {
+    if (!pillar) continue;
     const L = run.at(-1).s;
-    const n = Math.max(2, Math.round(L / 0.45));
+    const n = Math.max(1, Math.round(L / (pillar === 'trunk' ? 0.22 : 0.36)));
     for (let i = 0; i <= n; i++) {
       const s = sampleAt(run, (L * i) / n);
-      const top = s.c[1] - 0.01;
-      if (!clear(s.c[0], s.c[2], top)) continue;
-      posts.push([s.c[0], top, s.c[2]]);
+      if (s.tag === 'bridge' || (s.tag === 'helix' && i < n - 1)) continue;
+      const spots = s.w > 0.15 ? [-s.w / 2 + 0.02, s.w / 2 - 0.02] : pillar === 'trunk' ? [-s.w / 2 + 0.006, s.w / 2 - 0.006] : [0];
+      for (const x of spots) {
+        const p = runPoint(run, s.s, x, -0.007);
+        if (floorAt(p[0], p[2]) > p[1]) continue; // under the desk: space
+        if (!clear(p[0], p[2], p[1]) || stands.some(([a, c]) => Math.hypot(a - p[0], c - p[2]) < (pillar === 'trunk' ? 0.05 : 0.1))) continue;
+        stands.push([p[0], p[2]]);
+        const y = floorAt(p[0], p[2], p[1]);
+        if (pillar === 'trunk') b.add(cyl(THREE, 0.0068, 0.0085, p[1] - y, 12), k++ % 3 ? 0x8a5a38 : 0xa9744a, [p[0], (p[1] + y) / 2, p[2]]);
+        else brickPillar(b, p, y, 0.034, k++);
+      }
     }
   }
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    const x = F.center[0] + Math.cos(a) * (F.R + 0.012);
-    const z = F.center[2] + Math.sin(a) * (F.R + 0.012);
-    if (clear(x, z, F.center[1])) posts.push([x, F.center[1] + F.wall * 0.5, z]);
+  for (const x of [-0.4, -0.2, 0.3]) {
+    const p = [rail.pos[0], rail.pos[1] - 0.016, rail.pos[2] - x];
+    if (course.runs.every(({ run }) => run.every((s) => s.c[1] > p[1] || s.c[1] < desk.y || Math.hypot(s.c[0] - p[0], s.c[2] - p[2]) > s.w / 2 + 0.03))) brickPillar(b, p, floorAt(p[0], p[2]), 0.034, k++);
   }
-  const postMesh = new THREE.InstancedMesh(postGeo, woodMat, posts.length);
-  posts.forEach(([x, top, z], i) => {
-    const h = top - course.floorY;
-    m4.compose(v.set(x, course.floorY + h / 2, z), q.identity(), sv.set(1, h, 1));
-    postMesh.setMatrixAt(i, m4);
-  });
-  group.add(shadowy(postMesh));
 
-  // table
-  const table = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), tableMat);
-  table.rotation.x = -Math.PI / 2;
-  table.position.set(F.center[0], course.floorY, F.center[2]);
-  table.receiveShadow = true;
-  tableMat.map = woodTexture(THREE, { planks: 6 });
-  tableMat.map.repeat.set(4, 16);
-  tableMat.map.rotation = Math.PI / 2;
-  group.add(table);
+  // toys left around on the desk
+  const rnd = ((seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647)(77);
+  const cols = [PAL.red, PAL.blue, PAL.green, PAL.purple, PAL.orange, PAL.pink, PAL.yellow];
+  const free = [];
+  for (let i = 0; i < 260 && free.length < 90; i++) {
+    const x = desk.x[0] + 0.1 + rnd() * (desk.x[1] - desk.x[0] - 0.2);
+    const z = desk.z[0] + 0.1 + rnd() * (desk.z[1] - desk.z[0] - 0.2);
+    if (!clear(x, z, 9, 0.07) || free.some(([a, c]) => Math.hypot(a - x, c - z) < 0.14) || hides?.(x, z, 0.06, desk.y + 0.2)) continue;
+    free.push([x, z]);
+    const t = rnd();
+    const y = desk.y;
+    const c = cols[i % 7];
+    if (t < 0.3) tree(b, [x, y, z], 1.5 + rnd() * 0.9, rnd() > 0.5);
+    else if (t < 0.5) house(b, [x, y, z], rnd() * 6, i % 2 ? PAL.cream : c, i % 2 ? c : PAL.red, 1.2 + rnd() * 0.5);
+    else if (t < 0.68) car(b, [x, y, z], [0, rnd() * 6, 0], c, 1.5);
+    else if (t < 0.8) crayon(b, [x, y, z], rnd() * 6, c, 1);
+    else if (t < 0.88) book(b, [x, y, z], rnd() * 6, [0.2, 0.03 + rnd() * 0.02, 0.15], c);
+    else b.add(rbox(0.06, 0.06, 0.06, 0.006), c, [x, y + 0.03, z], [0, rnd() * 6, 0]);
+  }
+  group.add(b.mesh(plastic));
+
+  // finish line: checkered strip
+  const fq = sampleAt(course.finish.run, course.finish.s);
+  const f = new ToyBuilder(THREE);
+  const cells = 6;
+  const fquat = basisQuat(fq.f, fq.up, fq.right);
+  for (let i = 0; i < cells; i++)
+    for (let j = 0; j < 3; j++) {
+      const p = runPoint(course.finish.run, course.finish.s + (j - 1) * (fq.w / cells), ((i + 0.5) / cells - 0.5) * fq.w, 0.0004);
+      f.add(new THREE.BoxGeometry(fq.w / cells, 0.0004, fq.w / cells), (i + j) % 2 ? 0x22202c : PAL.white, p, fquat);
+    }
+  const finish = f.mesh(flat);
+  finish.castShadow = false;
+  group.add(finish);
+
+  // furniture tops and the floor of the room
+  for (const g of course.grounds) {
+    const w = g.x[1] - g.x[0];
+    const d = g.z[1] - g.z[0];
+    const under = g.look === 'desk' ? 0.06 : Math.max(0.06, g.base ? 0.06 : g.y - course.grounds.find((q) => q.base).y);
+    const mat = g.look === 'desk' ? deskMaterial(THREE, [g.x[0] + 0.12, g.x[1] - 0.12, g.z[0] + 0.12, g.z[1] - 0.12]) : feltMaterial(THREE, [...g.x, ...g.z], g.y, g.base ? 0x6cba55 : 0x86cf5c);
+    const m = new THREE.Mesh(rbox(w, under, d, g.look === 'desk' ? 0.02 : 0.012), mat);
+    m.position.set((g.x[0] + g.x[1]) / 2, g.y - under / 2, (g.z[0] + g.z[1]) / 2);
+    group.add(shadowy(m));
+    if (g.look !== 'desk' && !g.base) m.castShadow = false; // the spiral stands right behind the terraces: keep it in the sun
+  }
+  // the forest stands on a chest of drawers
+  const base = course.grounds.find((g) => g.base);
+  const chest = new ToyBuilder(THREE);
+  const [cw, cd, ch] = [base.x[1] - base.x[0] - 0.03, base.z[1] - base.z[0] - 0.03, base.y - 0.06];
+  const cc = [(base.x[0] + base.x[1]) / 2, (base.z[0] + base.z[1]) / 2];
+  chest.add(rbox(cw, ch, cd, 0.012), PAL.cream, [cc[0], ch / 2, cc[1]]);
+  for (let i = 0; i < 2; i++)
+    for (let j = 0; j < 4; j++) {
+      const [w, h] = [cw / 2 - 0.03, ch / 2 - 0.03];
+      const side = [[0, -1], [0, 1], [1, 0], [-1, 0]][j]; // drawers all round, whatever side the camera sees
+      const long = side[0] ? cd / 2 - 0.03 : w;
+      for (const u of [-1, 1]) {
+        const p = side[0] ? [cc[0] + (side[0] * cw) / 2, 0, cc[1] + (u * cd) / 4] : [cc[0] + (u * cw) / 4, 0, cc[1] + (side[1] * cd) / 2];
+        p[1] = ch * (0.25 + 0.5 * i);
+        chest.add(rbox(side[0] ? 0.02 : long, h, side[0] ? long : 0.02, 0.006), [PAL.teal, PAL.orange, PAL.blue, PAL.pink][(i * 2 + (u > 0 ? 1 : 0)) % 4], p);
+        chest.add(cyl(THREE, 0.02, 0.016, 0.03, 20), PAL.white, [p[0] + side[0] * 0.022, p[1], p[2] + side[1] * 0.022], side[0] ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0]);
+      }
+    }
+  group.add(chest.mesh(flat));
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), floorMaterial(THREE));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(1, course.floorY, 1);
+  floor.receiveShadow = true;
+  group.add(floor);
 
   // marbles
   const play = createPlayback(THREE);
-  const ballGeo = new THREE.SphereGeometry(BALL_R, 48, 32);
-  const marbles = MARBLES.slice(0, N).map((m) => {
-    const mat = new THREE.MeshPhysicalMaterial({ map: marbleTexture(THREE, m.color), roughness: P.marbleGloss, clearcoat: 1, clearcoatRoughness: 0.03, ior: 1.5, specularIntensity: 1 });
-    const mesh = shadowy(new THREE.Mesh(ballGeo, mat));
-    group.add(mesh);
-    return mesh;
-  });
+  const playProp = createPropPlayback(THREE);
+  const marbles = createMarbles(THREE);
+  marbles.meshes.slice(0, N).forEach((m) => root.add(m));
 
   // ⚙
-  const recolor = () => {
-    woodMat.color.set(P.wood);
-    tableMat.color.set(P.table);
-    funnelMat.color.set(P.funnel);
-    pinMat.color.set(P.pins);
-    gateMat.color.set(P.gate);
-    scene.background.set(P.background);
-    sun.intensity = P.sun;
-    scene.environmentIntensity = P.env;
-    marbles.forEach((m) => (m.material.roughness = P.marbleGloss));
-  };
   settings.folder('look', 'Look', P, {
-    wood: { label: 'wood', kolor: true },
-    funnel: { label: 'funnel', kolor: true },
-    pins: { label: 'pins', kolor: true },
-    gate: { label: 'gate', kolor: true },
-    table: { label: 'table', kolor: true },
     background: { label: 'background', kolor: true },
+    ambientColor: { label: 'shadow colour', kolor: true },
+    ambient: { label: 'shadow light', min: 0, max: 4, step: 0.05 },
     sun: { label: 'sun', min: 0, max: 8, step: 0.1 },
-    env: { label: 'reflections', min: 0, max: 2, step: 0.05 },
-    marbleGloss: { label: 'marble roughness', min: 0, max: 0.5, step: 0.01 },
+    line: { label: 'outline width', min: 0, max: 3, step: 0.05 },
+    saturation: { label: 'saturation', min: 0, max: 2, step: 0.02 },
+    glow: { label: 'glow', min: 0, max: 2, step: 0.02 },
+    spaceAmbient: { label: 'space: shade', kolor: true },
+    spaceLight: { label: 'space: light', min: 0, max: 4, step: 0.05 },
+    spaceGlow: { label: 'space: glow', min: 0, max: 2, step: 0.02 },
   });
-  recolor();
 
   const look = new THREE.Vector3();
+  const noInk = [finish, ...space.noInk];
+  const dim = new THREE.Color();
+  const mix = { sun: new THREE.Color(), sunK: 0, shade: new THREE.Color(), shadeK: 0, dir: new THREE.Vector3() };
+  /** light of the room at race time t */
+  const mood = (t) => {
+    MOODS.forEach((m, i) => {
+      const u = i ? Math.min(1, Math.max(0, (t - m.from[0]) / m.from[1])) : 1;
+      const w = u * u * (3 - 2 * u);
+      if (!w) return;
+      const [sc, sk] = m.sun ?? [0xfff3dc, P.sun];
+      const [ac, ak] = m.shade ?? [P.ambientColor, P.ambient];
+      mix.sun.lerp(dim.set(sc), w);
+      mix.sunK += (sk - mix.sunK) * w;
+      mix.shade.lerp(dim.set(ac), w);
+      mix.shadeK += (ak - mix.shadeK) * w;
+      mix.dir.lerp(dirV.set(...m.dir).normalize(), w);
+    });
+    mix.dir.normalize();
+  };
+  const dirV = new THREE.Vector3();
+  const MOON_DIR = new THREE.Vector3(0.45, 1, 0.5).normalize();
+  let glow = 0;
   return {
     course,
-    /** where the camera looks at (for the shadow box) */
-    update(t, target) {
-      recolor();
-      marbles.forEach((m, i) => play.at(i, t, m.position, m.quaternion));
-      if (gateMesh) {
-        const l = gateLift(t);
-        gateMesh.position.set(...gateBox.pos).addScaledVector(new THREE.Vector3(...gateBox.frame.up), l);
+    /** target – the point the camera looks at; inside – 0…1 in the space under the blanket, null = find out from the target */
+    update(t, target, inside = null) {
+      U.uTime.value = t;
+      scene.background.set(P.background);
+      post.uniforms.uSat.value = P.saturation;
+      marbles.meshes.forEach((m, i) => i < N && play.at(i, t, m.position, m.quaternion));
+      look.copy(target ?? marbles.meshes[0].position);
+      views.forEach((v) => v.update(t, playProp, look));
+      space.update(t, playProp, look, camera.position);
+      // on which side of the blanket are we? (below the desk = in space)
+      const { dark, room } = space.mode(look, inside);
+      group.visible = space.shell.visible = room;
+      space.deep.visible = !room;
+      mood(t);
+      ambient.color.copy(mix.shade).lerp(dim.set(P.spaceAmbient), dark);
+      ambient.intensity = mix.shadeK + (1 - mix.shadeK) * dark;
+      sun.color.copy(mix.sun);
+      sun.intensity = mix.sunK * (1 - dark);
+      moon.intensity = P.spaceLight * dark;
+      moon.target.position.copy(look);
+      moon.position.copy(look).add(MOON_DIR);
+      marbles.uGlow.value = dark * 0.55;
+      glow = P.glow + (P.spaceGlow - P.glow) * dark;
+      // the sun's shadow box follows the point the camera looks at (crisp shadows where it matters), wider in wide shots
+      const half = Math.min(4, Math.max(1, camera.position.distanceTo(look) * 0.9));
+      if (sc.right !== half) {
+        sc.left = sc.bottom = -half;
+        sc.right = sc.top = half;
+        sc.updateProjectionMatrix();
       }
-      // the sun's shadow box follows the point the camera looks at (crisp shadows where it matters)
-      look.copy(target ?? marbles[0].position);
       sun.target.position.copy(look);
-      sun.position.copy(look).addScaledVector(SUN_DIR, 3);
+      sun.position.copy(look).addScaledVector(mix.dir, 5);
     },
-    render: () => renderer.render(scene, camera),
+    render: () => post.render(scene, camera, { noInk, glow, line: P.line }),
     dispose() {
-      scene.remove(group);
-      scene.environment = prevEnv;
-      scene.background = prevBg;
-      renderer.shadowMap.enabled = prevShadow;
-      envTex.dispose();
-      pmrem.dispose();
+      scene.remove(root);
+      post.dispose();
     },
   };
 }

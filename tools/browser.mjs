@@ -4,7 +4,7 @@
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 
-export async function openPage({ width = 540, gpu } = {}) {
+export async function openPage({ width = 540, gpu, ss = 2 } = {}) {
   const server = await createServer({ logLevel: 'error', server: { port: 0, open: false } });
   await server.listen();
   const base = server.resolvedUrls.local[0];
@@ -17,10 +17,11 @@ export async function openPage({ width = 540, gpu } = {}) {
   const page = await browser.newPage({ viewport: { width: 800, height: 900 } });
   const logs = [];
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && logs.push(`[${m.type()}] ${m.text()}`));
-  page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
-  await page.goto(`${base}?w=${width}&sound=0`);
+  const broken = new Promise((_, no) => page.on('pageerror', (e) => (logs.push(`[pageerror] ${e.message}`), no(e))));
+  broken.catch(() => {});
+  await page.goto(`${base}?w=${width}&ss=${ss}&sound=0`);
   try {
-    await page.waitForFunction(() => window.__stage, null, { timeout: 180000 });
+    await Promise.race([page.waitForFunction(() => window.__stage, null, { timeout: 180000 }), broken]);
   } catch (e) {
     console.error(logs.join('\n'));
     throw e;

@@ -2,23 +2,27 @@
 // the sound in sync with the picture, ⚙ (lil-gui) for camera and look, a free camera (C).
 // Time t is the only state: everything (marbles, gate, camera) is computed from t, so scrubbing, pause,
 // screenshots (tools/snap.mjs) and rendering (tools/render.mjs, window.__stage.advanceTo) all agree.
-// URL: ?w=540 – render width (height follows 9:16), ?sound=0, ?auto=0 (camera from the free camera).
+// URL: ?w=540 – render width (height follows 9:16), ?ss=2 – supersampling, ?sound=0, ?auto=0 (camera from the free camera).
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import GUI from 'lil-gui';
 import { createMarbleScene } from './race/scene.js';
 import { createAutoCam } from './race/autocam.js';
-import { DURATION } from './race/playback.js';
+import { DURATION as RACE } from './race/playback.js';
+import { createTimeline, slowMotions } from './race/time.js';
 
 const url = new URLSearchParams(location.search);
+// t is film time (= race time as long as race/time.js lists no slow motion)
+const film = createTimeline(RACE, slowMotions());
+const DURATION = film.duration;
 const W = +(url.get('w') ?? 1080);
 const H = Math.round((W * 16) / 9);
+const SS = +(url.get('ss') ?? 1);
 
 // ---------------------------------------------------------------- renderer, scene, camera
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);
 renderer.setSize(W, H, false);
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.getElementById('view').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
@@ -41,24 +45,15 @@ const settings = {
   },
 };
 
-const CAM = { auto: url.get('auto') !== '0', dist: 0.3, spread: 1.2, maxDist: 0.9, elevation: 42, funnelElevation: 64, azimuth: 155, orbit: 0, focus: 0.4, turn: 1.0, smooth: 0.28, fov: 40 };
+// the shots themselves (where the camera stands, when it cuts) are in race/shots.js
+const CAM = { auto: url.get('auto') !== '0', zoom: 1 };
 settings.folder('camera', 'Camera', CAM, {
-  auto: { label: 'auto follow' },
-  dist: { label: 'distance [m]', min: 0.1, max: 1.5, step: 0.01 },
-  spread: { label: 'back off with the pack spread', min: 0, max: 4, step: 0.05 },
-  maxDist: { label: 'max distance [m]', min: 0.3, max: 4, step: 0.05 },
-  elevation: { label: 'elevation [°]', min: -10, max: 85, step: 1 },
-  funnelElevation: { label: 'elevation over the funnel [°]', min: 0, max: 89, step: 1 },
-  azimuth: { label: 'side (0 = ahead, 180 = behind) [°]', min: -180, max: 180, step: 1 },
-  orbit: { label: 'orbit [°/s]', min: -10, max: 10, step: 0.1 },
-  focus: { label: 'leading group: within [m] of the leader', min: 0.05, max: 5, step: 0.05 },
-  turn: { label: 'turn smoothing [s]', min: 0.2, max: 4, step: 0.05 },
-  smooth: { label: 'smoothing [s]', min: 0.1, max: 2, step: 0.05 },
-  fov: { label: 'lens (fov) [°]', min: 15, max: 80, step: 1 },
+  auto: { label: 'shots of the film' },
+  zoom: { label: 'zoom ×', min: 0.3, max: 3, step: 0.02 },
 });
 
-const world = createMarbleScene(THREE, { scene, renderer, camera, settings });
 const autoCam = createAutoCam(THREE, CAM);
+const world = createMarbleScene(THREE, { scene, renderer, camera, settings, width: W, height: H, ss: SS, hides: autoCam.hides });
 
 // ---------------------------------------------------------------- time and sound
 let t = 0;
@@ -69,19 +64,22 @@ const audio = new Audio('race.mp3');
 audio.preload = 'auto';
 let sound = url.get('sound') !== '0';
 
-function frame(time) {
-  if (!freeCam && CAM.auto) {
-    const c = autoCam.at(time);
+function frame(filmTime, view) {
+  const time = film.toRace(filmTime);
+  let inside = null; // free camera: follows from where it looks
+  if (view || (!freeCam && CAM.auto)) {
+    const c = view ?? autoCam.at(time);
     camera.position.copy(c.pos);
     controls.target.copy(c.look);
-    camera.lookAt(c.look);
-  }
-  if (camera.fov !== CAM.fov) {
-    camera.fov = CAM.fov;
-    camera.updateProjectionMatrix();
+    camera.lookAt(controls.target);
+    inside = c.inside;
+    if (camera.fov !== c.fov) {
+      camera.fov = c.fov;
+      camera.updateProjectionMatrix();
+    }
   }
   if (freeCam) controls.update();
-  world.update(time, controls.target);
+  world.update(time, controls.target, inside);
   world.render();
 }
 
@@ -128,6 +126,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space') togglePlay();
   else if (e.code === 'ArrowLeft') seek(t - (e.shiftKey ? 0.1 : 2));
   else if (e.code === 'ArrowRight') seek(t + (e.shiftKey ? 0.1 : 2));
+  else if (e.code === 'ArrowDown') seek(film.toFilm(autoCam.shots.find((s) => s.from > film.toRace(t) + 0.02)?.from ?? RACE));
+  else if (e.code === 'ArrowUp') seek(film.toFilm(autoCam.shots.findLast((s) => s.from < film.toRace(t) - 0.5)?.from ?? 0));
   else if (e.code === 'Home') seek(0);
   else if (e.code === 'KeyC') toggleCam();
   else if (e.code === 'KeyH') document.body.classList.toggle('hide');
@@ -154,16 +154,20 @@ function tick(now) {
   frame(t);
   syncBar();
 }
+// one picture of every shot in advance: the graphics card prepares all materials now, not in the middle of the film
+for (const s of autoCam.shots) frame(film.toFilm((s.from + s.to) / 2));
 requestAnimationFrame(tick);
 
 // for tools/snap.mjs and tools/render.mjs
 window.__stage = {
   duration: DURATION,
-  advanceTo(time) {
+  shots: autoCam.shots.map(({ id, from, to }) => ({ id, from: film.toFilm(from), to: film.toFilm(to) })),
+  /** view { pos, look, fov, inside } – another camera than the film's, to try places out */
+  advanceTo(time, view) {
     driven = true;
     paused = true;
     t = time;
-    frame(t);
+    frame(t, view);
   },
   png: () => renderer.domElement.toDataURL('image/png'),
 };

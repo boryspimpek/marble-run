@@ -1,6 +1,6 @@
 // The whole race to MP4 (vertical, for YouTube Shorts): every frame rendered at an exact time, piped as PNG into
 // ffmpeg together with public/race.mp3. Needs ffmpeg in PATH.
-//   npm run render [-- --w 1080 --fps 30 --from 0 --to 10 --crf 18 --out render/marble-run.mp4 --gpu swiftshader]
+//   npm run render [-- --w 1080 --fps 30 --from 0 --to 10 --crf 18 --ss 2 --out render/marble-run.mp4 --gpu swiftshader]
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -15,7 +15,7 @@ const width = +opt('w', 1080);
 const fps = +opt('fps', 30);
 const crf = opt('crf', '18');
 const out = opt('out', `render/marble-run-${width}p${fps}.mp4`);
-const s = await openPage({ width, gpu: opt('gpu') });
+const s = await openPage({ width, gpu: opt('gpu'), ss: +opt('ss', 2) });
 const from = +opt('from', 0);
 const to = Math.min(+opt('to', s.duration), s.duration);
 const n = Math.round((to - from) * fps);

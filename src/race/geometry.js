@@ -1,22 +1,13 @@
-// Marble Run – the course, as pure data (no three.js): the same geometry feeds the physics bake
-// (narzedzia/bake.mjs, Rapier colliders) and the picture (scene.js, meshes). Units: metres, y up.
+// Marble Run – geometry helpers, pure data (no three.js): the same code feeds the physics bake (tools/sim.mjs, Rapier
+// colliders) and the picture (view/*, meshes). Units: metres, y up.
 //
 // A run = a channel along a centreline built "turtle style" from pieces (straight / turn); slope and banking are
-// smoothed along the length so there are no kinks the marble would bump on. The channel cross-section is a U with
-// a flat floor, rounded corners and vertical walls. Other parts: pins (pegboard), the vortex funnel with its drop
-// tube, boxes (start cap, gate, end stop).
+// smoothed along the length so there are no kinks the marble would bump on. The cross-section is a U with a flat
+// floor, rounded corners (rf) and vertical walls: a road with low kerbs, a wooden chute…  Local frame of everything
+// that stands on a run: x forward, y up, z right.
 
 export const BALL_R = 0.011; // 22 mm glass marbles
-export const MARBLES = [
-  { name: 'red', color: '#e8322e' },
-  { name: 'orange', color: '#ff8a1c' },
-  { name: 'yellow', color: '#f7d21e' },
-  { name: 'green', color: '#2fae4a' },
-  { name: 'blue', color: '#1f7ee8' },
-  { name: 'purple', color: '#9a3bd0' },
-];
-export const GATE = { open: 1.2, lift: 0.05, dur: 0.12 }; // start gate: opens at [s], lifts by [m] over [s]
-const DS = 0.004; // centreline sample step [m]
+export const DS = 0.004; // centreline sample step [m]
 const DEG = Math.PI / 180;
 
 // ---------------------------------------------------------------- tiny vector helpers
@@ -52,12 +43,26 @@ export function basisQuat(x, y, z) {
   return q.map((v) => v / n);
 }
 
+export const qmul = ([ax, ay, az, aw], [bx, by, bz, bw]) => [
+  aw * bx + ax * bw + ay * bz - az * by,
+  aw * by - ax * bz + ay * bw + az * bx,
+  aw * bz + ax * by - ay * bx + az * bw,
+  aw * bw - ax * bx - ay * by - az * bz,
+];
+export const qaxis = ([x, y, z], a) => [x * Math.sin(a / 2), y * Math.sin(a / 2), z * Math.sin(a / 2), Math.cos(a / 2)];
+export const qrot = (q, v) => {
+  const [x, y, z, w] = q;
+  const t = mul(cross([x, y, z], v), 2);
+  return add(add(v, mul(t, w)), cross([x, y, z], t));
+};
+
 // ---------------------------------------------------------------- runs (channels)
 /**
  * pieces: { len, slope°, w?, w1?, h? } straight; { turn°(+ left), r, slope°, bank° } turn. Width/wall height carry on.
+ * planks { pitch, amp }: the floor is single boards, each a bit higher or lower, with a notch between them (rattling).
  * Returns samples { s, c (floor centre), f (forward), right, up (banked), w, h }.
  */
-export function buildRun(start, yaw0, pieces, { smooth = 0.12 } = {}) {
+export function buildRun(start, yaw0, pieces, { smooth = 0.12, rf = 0.012, planks = null } = {}) {
   const ctrl = [];
   let w = pieces[0].w ?? 0.08;
   let h = pieces[0].h ?? 0.03;
@@ -74,7 +79,7 @@ export function buildRun(start, yaw0, pieces, { smooth = 0.12 } = {}) {
   }
   // slope and banking eased along the length (moving average over ±smooth metres)
   const m = Math.max(1, Math.round(smooth / DS));
-  const eased = (key) => {
+  const eased = (key, m) => {
     const out = new Array(ctrl.length);
     let acc = 0;
     const pre = [0];
@@ -86,8 +91,19 @@ export function buildRun(start, yaw0, pieces, { smooth = 0.12 } = {}) {
     }
     return out;
   };
-  const slope = eased('slope');
-  const bank = eased('bank');
+  const slope = eased('slope', m);
+  // a bank that ends quickly lifts the inner edge faster than a gentle road falls, and slow marbles stop there
+  const bank = eased('bank', 2 * m);
+  // wall height changes over ±2 cm, width over ±6 cm (no corners in the walls)
+  const near = (key, n) =>
+    ctrl.map((_, i) => {
+      let a = 0;
+      let k = 0;
+      for (let j = Math.max(0, i - n); j <= Math.min(ctrl.length - 1, i + n); j++, k++) a += ctrl[j][key];
+      return a / k;
+    });
+  const heights = near('h', 5);
+  const widths = near('w', 15);
   const samples = [];
   let c = [...start];
   let yaw = yaw0;
@@ -105,7 +121,13 @@ export function buildRun(start, yaw0, pieces, { smooth = 0.12 } = {}) {
   for (let i = 0; i <= ctrl.length; i++) {
     const j = Math.min(i, ctrl.length - 1);
     const fr = frame(j);
-    samples.push({ s, c: [...c], ...fr, w: ctrl[j].w, h: ctrl[j].h, tag: ctrl[j].tag });
+    let dy = 0;
+    if (planks) {
+      const u = s / planks.pitch + 1e-6;
+      const h = Math.sin(Math.floor(u) * 127.1 + 4.7) * 43758.5453;
+      dy = planks.amp * (2 * (h - Math.floor(h)) - 1) - (u % 1 < 0.1 ? planks.amp * 1.6 : 0);
+    }
+    samples.push({ s, c: add(c, mul(fr.up, dy)), ...fr, w: widths[j], h: heights[j], rf, tag: ctrl[j].tag });
     if (i === ctrl.length) break;
     c = add(c, mul(fr.f, ctrl[i].ds));
     s += ctrl[i].ds;
@@ -121,10 +143,21 @@ export const runPoint = (run, s, x, y) => {
   const q = sampleAt(run, s);
   return add(q.c, add(mul(q.right, x), mul(q.up, y)));
 };
+/** pose of a thing standing on the run: { pos, quat }, turned by yaw about the road's normal */
+export const onRun = (run, s, x = 0, y = 0, yaw = 0) => {
+  const q = sampleAt(run, s);
+  return { pos: runPoint(run, s, x, y), quat: qmul(basisQuat(q.f, q.up, q.right), qaxis([0, 1, 0], yaw)) };
+};
+/** first and last arclength of the pieces with this tag */
+export const tagRange = (run, tag) => {
+  const a = run.findIndex((q) => q.tag === tag);
+  const b = run.findLastIndex((q) => q.tag === tag);
+  return [run[a].s, run[b].s];
+};
 
 /** inner cross-section (left rim → floor → right rim) as [x, y] points; fillet radius rf */
-function profile(w, h, rf = 0.012) {
-  rf = Math.min(rf, w / 2 - 0.002, h - 0.002);
+function profile(w, h, rf) {
+  rf = Math.min(rf, w / 2 - 0.002, h * 0.9);
   const pts = [];
   const hw = w / 2;
   pts.push([-hw, h], [-hw, h * 0.5 + rf * 0.5], [-hw, rf]);
@@ -141,14 +174,14 @@ function profile(w, h, rf = 0.012) {
   pts.push([hw, rf], [hw, h * 0.5 + rf * 0.5], [hw, h]);
   return pts;
 }
-const PROFILE_N = profile(0.08, 0.03).length;
+const PROFILE_N = profile(0.08, 0.03, 0.012).length;
 
 /** collision surface of a run: inner U only, triangles facing into the channel */
 export function runSurface(run) {
   const P = PROFILE_N;
   const positions = new Float32Array(run.length * P * 3);
   run.forEach((q, i) => {
-    profile(q.w, q.h).forEach(([x, y], j) => {
+    profile(q.w, q.h, q.rf).forEach(([x, y], j) => {
       const p = add(q.c, add(mul(q.right, x), mul(q.up, y)));
       positions.set(p, (i * P + j) * 3);
     });
@@ -167,15 +200,17 @@ export function runSurface(run) {
 
 /**
  * visual channel: inner surface, outer shell (inner offset by `thick`), rim lips and both end faces.
- * Returns { positions, uvs, indices } (normals: computeVertexNormals; strips have their own vertices).
+ * Returns { positions, trk, face, indices } (normals: computeVertexNormals; strips have their own vertices).
+ * trk = (s along, x across, y up, channel width), face = 0 inner, 1 outer shell, 2 rim, 3 end – for the surface patterns.
  */
 export function runVisual(run, thick = 0.006) {
   const P = PROFILE_N;
   const pos = [];
-  const uv = [];
+  const trk = [];
+  const face = [];
   const idx = [];
   const prof = run.map((q) => {
-    const pin = profile(q.w, q.h);
+    const pin = profile(q.w, q.h, q.rf);
     // outward offset (2D normal away from the channel interior)
     const out = pin.map((p, j) => {
       const a = pin[Math.max(0, j - 1)];
@@ -191,17 +226,15 @@ export function runVisual(run, thick = 0.006) {
   });
   const world = (q, [x, y]) => add(q.c, add(mul(q.right, x), mul(q.up, y)));
   // strip along the run: get(i) → array of 2D points; flip – winding
-  const strip = (get, flip, vScale = 1) => {
+  const strip = (get, flip, kind) => {
     const base = pos.length / 3;
     const n = get(0).length;
     run.forEach((q, i) => {
-      let v = 0;
-      const pts = get(i);
-      pts.forEach((p, j) => {
-        if (j) v += Math.hypot(p[0] - pts[j - 1][0], p[1] - pts[j - 1][1]);
+      for (const p of get(i)) {
         pos.push(...world(q, p));
-        uv.push(q.s * 2, v * vScale * 2);
-      });
+        trk.push(q.s, p[0], p[1], q.w);
+        face.push(kind);
+      }
     });
     for (let i = 0; i < run.length - 1; i++)
       for (let j = 0; j < n - 1; j++) {
@@ -213,17 +246,18 @@ export function runVisual(run, thick = 0.006) {
         else idx.push(a, c, b, c, d, b);
       }
   };
-  strip((i) => prof[i].pin, false);
-  strip((i) => prof[i].out, true);
-  strip((i) => [prof[i].pin[0], prof[i].out[0]], true);
-  strip((i) => [prof[i].pin[P - 1], prof[i].out[P - 1]], false);
+  strip((i) => prof[i].pin, false, 0);
+  strip((i) => prof[i].out, true, 1);
+  strip((i) => [prof[i].pin[0], prof[i].out[0]], true, 2);
+  strip((i) => [prof[i].pin[P - 1], prof[i].out[P - 1]], false, 2);
   // end faces
-  const face = (i, flip) => {
+  const endFace = (i, flip) => {
     const q = run[i];
     const base = pos.length / 3;
     for (let j = 0; j < P; j++) {
       pos.push(...world(q, prof[i].pin[j]), ...world(q, prof[i].out[j]));
-      uv.push(prof[i].pin[j][0] * 2, prof[i].pin[j][1] * 2, prof[i].out[j][0] * 2, prof[i].out[j][1] * 2);
+      trk.push(q.s, ...prof[i].pin[j], q.w, q.s, ...prof[i].out[j], q.w);
+      face.push(3, 3);
     }
     for (let j = 0; j < P - 1; j++) {
       const a = base + 2 * j;
@@ -231,17 +265,17 @@ export function runVisual(run, thick = 0.006) {
       else idx.push(a, a + 2, a + 1, a + 2, a + 3, a + 1);
     }
   };
-  face(0, false);
-  face(run.length - 1, true);
-  return { positions: new Float32Array(pos), uvs: new Float32Array(uv), indices: new Uint32Array(idx) };
+  endFace(0, false);
+  endFace(run.length - 1, true);
+  return { positions: new Float32Array(pos), trk: new Float32Array(trk), face: new Float32Array(face), indices: new Uint32Array(idx) };
 }
 
 // ---------------------------------------------------------------- vortex funnel
 /** funnel height below the rim at radius r: y = -k (1/r − 1/R), steeper cone inside rc */
-export function funnelShape({ R, rh, rc, k }) {
+export function funnelShape({ R, rh, rc, k, cone = 1.6 }) {
   const yc = -k * (1 / rc - 1 / R);
   const slopeC = k / (rc * rc); // continue the slope at rc linearly (a cone) down to the hole
-  return (r) => (r >= rc ? -k * (1 / r - 1 / R) : yc - slopeC * (rc - r) * 1.6);
+  return (r) => (r >= rc ? -k * (1 / r - 1 / R) : yc - slopeC * (rc - r) * cone);
 }
 
 /** funnel surface + rim wall + drop tube as one triangle soup with inward/upward faces */
@@ -299,103 +333,3 @@ export function lathe(C, rs, segments, { outward = false } = {}) {
   return { positions, indices: new Uint32Array(idx) };
 }
 
-// ---------------------------------------------------------------- the course
-/** a box: centre, half extents, quaternion [x,y,z,w] (from a run frame) */
-function boxOn(run, s, { x = 0, y, half, kind = 'wood', id }) {
-  const q = sampleAt(run, s);
-  const pos = add(q.c, add(mul(q.right, x), mul(q.up, y)));
-  return { id, kind, pos, half, quat: basisQuat(q.f, q.up, q.right), frame: { f: q.f, up: q.up, right: q.right } };
-}
-
-export function buildCourse() {
-  // ---- run A: start → narrowing straight → two hairpins → pegboard → bend → over the funnel
-  const A = buildRun([0, 1.6, 0], 0, [
-    { len: 0.26, slope: 3, w: 0.17, h: 0.035, tag: 'start' },
-    { len: 0.9, slope: 7, w1: 0.075 },
-    { len: 0.15, slope: 6, h: 0.04 },
-    { turn: 180, r: 0.22, slope: 4, bank: 16, tag: 'hairpin1' },
-    { len: 0.85, slope: 6 },
-    { turn: -180, r: 0.22, slope: 4, bank: 16, tag: 'hairpin2' },
-    { len: 0.2, slope: 6, w1: 0.26 },
-    { len: 0.6, slope: 20, tag: 'pegboard' },
-    { len: 0.22, slope: 9, w1: 0.075 },
-    { len: 0.1, slope: 5 },
-    { turn: 90, r: 0.3, slope: 4, bank: 14 },
-    { len: 0.45, slope: 4, tag: 'toFunnel' },
-  ]);
-
-  // pegboard pins: staggered rows across the steep part
-  const pins = [];
-  const pegStart = A.findIndex((q) => q.tag === 'pegboard');
-  const pegEnd = A.findLastIndex((q) => q.tag === 'pegboard');
-  const s0 = A[pegStart].s + 0.07;
-  const s1 = A[pegEnd].s - 0.07;
-  const rows = 8;
-  for (let i = 0; i < rows; i++) {
-    const s = s0 + ((s1 - s0) * i) / (rows - 1);
-    const q = sampleAt(A, s);
-    const n = i % 2 ? 5 : 4;
-    const gap = 0.052;
-    for (let j = 0; j < n; j++) {
-      const x = (j - (n - 1) / 2) * gap;
-      if (Math.abs(x) > q.w / 2 - 0.02) continue;
-      const pos = add(q.c, add(mul(q.right, x), mul(q.up, 0.012)));
-      pins.push({ pos, quat: basisQuat(q.right, q.up, mul(q.f, -1)), r: 0.0032, hh: 0.012, kind: 'metal' });
-    }
-  }
-
-  // ---- vortex funnel: the run ends tangentially inside the rim, a bit above the rim wall
-  const endA = A[A.length - 1];
-  const F = { R: 0.24, rh: 0.02, rc: 0.06, k: 0.015, wall: 0.035, tube: 0.12 };
-  const rEntry = F.R - 0.035;
-  const leftA = mul(endA.right, -1);
-  const horiz = norm([leftA[0], 0, leftA[2]]);
-  F.center = [endA.c[0] + horiz[0] * rEntry, endA.c[1] - F.wall - 0.012, endA.c[2] + horiz[2] * rEntry];
-  const fy = funnelShape(F);
-  const funnelBottom = F.center[1] + fy(F.rh) - F.tube;
-
-  // ---- run B: from under the funnel, S-bends, the finish straight against the end stop
-  const startB = [F.center[0], funnelBottom - 0.03, F.center[2]];
-  // first piece heads away from the funnel's own run (continue roughly the same way as A ended)
-  const yawB = Math.atan2(endA.f[2], endA.f[0]) + Math.PI / 2;
-  const B = buildRun(add(startB, [-Math.cos(yawB) * 0.042, 0, -Math.sin(yawB) * 0.042]), yawB, [
-    { len: 0.12, slope: 5, w: 0.075, h: 0.07, tag: 'catch' },
-    { len: 0.23, slope: 7, h: 0.04 },
-    { turn: -70, r: 0.32, slope: 4, bank: 14 },
-    { turn: 140, r: 0.32, slope: 4, bank: 14 },
-    { turn: -70, r: 0.32, slope: 4, bank: 14 },
-    { len: 0.3, slope: 3, w1: 0.05 },
-    { len: 0.9, slope: 2, tag: 'finish' },
-  ]);
-  const finishS = B[B.findIndex((q) => q.tag === 'finish')].s + 0.15;
-
-  const boxes = [
-    boxOn(A, 0.004, { y: 0.03, half: [0.004, 0.03, A[0].w / 2], id: 'capA' }),
-    boxOn(A, 0.205, { y: 0.024, half: [0.004, 0.024, A[0].w / 2 - 0.001], id: 'gate' }),
-    boxOn(B, 0.004, { y: 0.06, half: [0.004, 0.06, B[0].w / 2], id: 'capB' }),
-    boxOn(B, B.at(-1).s - 0.004, { y: 0.03, half: [0.004, 0.03, B.at(-1).w / 2], id: 'stopB' }),
-  ];
-
-  // marbles in a loose row behind the gate (small deterministic jitter)
-  const balls = MARBLES.map((m, i) => {
-    const x = (i - (MARBLES.length - 1) / 2) * 0.026 + Math.sin(i * 12.9898) * 0.002;
-    const s = 0.165 - ((i * 7) % 3) * 0.004;
-    return { ...m, pos: runPoint(A, s, x, BALL_R + 0.0005) };
-  });
-
-  return {
-    runs: { A, B },
-    pins,
-    funnel: F,
-    boxes,
-    balls,
-    finish: { run: 'B', s: finishS },
-    floorY: funnelBottom - 0.35,
-  };
-}
-
-/** gate offset along its up vector at time t (kinematic) */
-export function gateLift(t) {
-  const u = Math.min(1, Math.max(0, (t - GATE.open) / GATE.dur));
-  return GATE.lift * u * u * (3 - 2 * u);
-}

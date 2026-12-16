@@ -27,19 +27,21 @@ export function buildWinterShots({ course, passes }) {
     // ---- zone 1, the slope
     // the start from the front: the marbles come at us through the first flags
     { id: 'start', from: 6.1, cam: keys([go, at('start', 0.62, 0, 0.22)], [go + 1.6, at('start', 0.64, 0, 0.16)]), look: keys([go, at('start', 0.2, 0, 0.01)], [go + 1.6, at('chute', 0.2, 0, 0.01)]), fov: 54 },
-    { id: 'slalomA', from: T('slalomA', 1, 0.2), cam: keys([T('slalomA', 1, 1), at('slalomA', 0.55, -0.42, 0.34)], [T('turnA', 1), at('slalomA', 1.15, -0.4, 0.34)]), look: at('slalomA', 0.8, 0, 0), track: 0.75, group: ['chute', 'slalomA'], fov: 44, fit: 54, smooth: 0.7 },
-    // the hairpin from the outside: both terraces in the picture
-    { id: 'turnA', from: T('turnA', 1, -0.5), cam: at('turnA', 0.85, 0.3, 0.42), look: at('turnA', -0.35, 0.3, 0), track: 0.6, group: ['slalomA', 'slalomB'], fov: 44, fit: 56 },
-    // the second slalom from the front: they come at us
-    { id: 'slalomB', from: T('slalomB', 2, 0.6), cam: keys([T('slalomB', 2, 1), at('slalomB', 1.75, 0.05, 0.22)], [T('turnB', 3), at('slalomB', 1.85, 0.05, 0.2)]), look: at('slalomB', 1.0, 0, 0), track: 0.5, group: ['slalomB', 'turnB'], fov: 46, fit: 56, smooth: 0.7 },
-    // the sleigh crossing from the outside: the reindeer come out of the drift right in front of us
-    { id: 'sleigh', from: T('turnB', 4, 0.4), cam: at('sleigh', 0.42, 0.06, 0.15), look: at('sleigh', -0.2, 0, 0.02), track: 0.4, group: ['turnB', 'afterSleigh'], fov: 44, fit: 56 },
-    { id: 'jump', from: T('afterSleigh', 1, 0.1), cam: at('landing', 0.75, -0.04, 0.32), look: at('kicker', 0.1, 0, 0.02), track: 0.3, group: ['inrun', 'outrun'], fov: 42, fit: 52 },
+    // the first slalom from afar, from the side: the whole row of flags and the pack bouncing through it
+    { id: 'slalomA', from: T('slalomA', 1, 0.2), cam: keys([T('slalomA', 1, 1), at('slalomA', 0.45, -0.75, 0.62)], [T('turnA', 1), at('slalomA', 1.0, -0.72, 0.6)]), look: at('slalomA', 0.85, 0, 0), track: 0.5, group: ['chute', 'slalomA'], fov: 46, fit: 56, smooth: 0.8 },
+    // the hairpin from far outside: both terraces in the picture
+    { id: 'turnA', from: T('turnA', 1, -0.5), cam: at('turnA', 1.1, 0.35, 0.85), look: at('turnA', -0.3, 0.3, 0), track: 0.5, group: ['slalomA', 'slalomB'], fov: 46, fit: 58 },
+    // the second slalom along the track, from behind and above: the camera rolls on after the pack
+    { id: 'slalomB', from: T('slalomB', 2, 0.6), cam: keys([T('slalomB', 2, 0.6), at('slalomB', -0.05, 0, 0.26)], [T('turnB', 3), at('slalomB', 1.1, 0, 0.26)]), look: keys([T('slalomB', 2, 0.6), at('slalomB', 0.7, 0, 0)], [T('turnB', 3), at('slalomB', 1.8, 0, 0)]), track: 0.4, group: ['slalomB', 'turnB'], fov: 50, fit: 58, smooth: 0.8 },
+    // the sleigh crossing along the track, from behind the marbles waiting at the barrier
+    { id: 'sleigh', from: T('turnB', 4, 0.4), cam: keys([T('turnB', 4, 0.4), at('toSleigh', 0.0, 0, 0.24)], [T('afterSleigh', 1, 0.1), at('toSleigh', 0.2, 0, 0.22)]), look: at('sleigh', 0.15, 0, 0), track: 0.3, group: ['toSleigh', 'afterSleigh'], fov: 48, fit: 56, smooth: 0.8 },
+    // the jump from afar, from the side: the whole flight against the sky
+    { id: 'jump', from: T('afterSleigh', 1, 0.1), cam: at('kicker', 0.05, 0.6, 0.5), look: at('kicker', 0.05, 0, -0.02), track: 0.3, group: ['inrun', 'outrun'], fov: 46, fit: 56 },
 
     // ---- zone 2, the village
-    { id: 'snowmen', from: T('bendV', 4, 0.3), cam: keys([T('snowfield', 1), at('snowfield', 0.05, -0.46, 0.4)], [T('merge2', 3), at('snowfield', 0.6, -0.46, 0.38)]), look: keys([T('snowfield', 1), at('snowfield', 0.15, 0.05, 0)], [T('merge2', 3), at('snowfield', 0.72, 0.05, 0)]), track: 0.35, group: ['widen', 'merge2'], fov: 48, fit: 56, smooth: 0.8 },
-    // the ice cave from the outer side, low: the bells swing out over the wall
-    { id: 'cave', from: T('bendC', 2, 0.2), cam: keys([T('cave', 1), at('cave', 0.2, -0.26, 0.34)], [T('fromCave', 4), at('cave', 0.7, -0.26, 0.34)]), look: keys([T('cave', 1), at('cave', 0.25, 0, 0.02)], [T('fromCave', 4), at('cave', 0.8, 0, 0.02)]), track: 0.4, group: ['bendC', 'toTree'], fov: 44, fit: 54, smooth: 0.8 },
+    { id: 'snowmen', from: T('bendV', 4, 0.3), cam: keys([T('snowfield', 1), at('snowfield', 0.05, -0.75, 0.62)], [T('merge2', 3), at('snowfield', 0.6, -0.75, 0.6)]), look: keys([T('snowfield', 1), at('snowfield', 0.15, 0.05, 0)], [T('merge2', 3), at('snowfield', 0.72, 0.05, 0)]), track: 0.35, group: ['widen', 'merge2'], fov: 48, fit: 56, smooth: 0.8 },
+    // the ice cave along the track, from behind and above: the arches and the bells on both sides
+    { id: 'cave', from: T('bendC', 2, 0.2), cam: keys([T('cave', 1), at('cave', -0.2, 0, 0.4)], [T('fromCave', 4), at('cave', 0.45, 0, 0.4)]), look: keys([T('cave', 1), at('cave', 0.25, 0, 0)], [T('fromCave', 4), at('cave', 0.9, 0, 0)]), track: 0.4, group: ['bendC', 'toTree'], fov: 50, fit: 56, smooth: 0.8 },
     {
       id: 'tree', from: T('tree', 2, 0.2),
       cam: keys([T('tree', 2), [centre[0] - 0.9, yTop + 0.5, centre[2] + 0.55]], [T('fromTree', 2), [centre[0] - 0.75, yTop + 0.45, centre[2] + 0.8]]),
@@ -54,7 +56,7 @@ export function buildWinterShots({ course, passes }) {
     { id: 'exit', from: T('exit', 2, 0.3), cam: keys([T('last', 1, 0.3), at('last', 0.62, 0.08, 0.12)], [T('finish', 1), at('last', 0.74, 0.06, 0.13)]), look: at('exit', 0.1, 0, 0.04), track: 0.4, group: ['exit', 'last'], fov: 44, fit: 54 },
     { id: 'finish', from: T('finish', 1, -0.2), cam: keys([T('podium', 1, -0.3), at('podium', 0.62, -0.03, 0.42)], [T('podium', 2, 0.5), at('podium', 0.56, 0, 0.44)]), look: keys([T('podium', 1, -0.3), at('finish', 0.14, 0, 0)], [T('podium', 2, 0.5), at('lane', 0.1, 0, 0)]), fov: 38, smooth: 0.6 },
     { id: 'podium', from: T('podium', 2, 0.3), cam: keys([T('podium', 2), at('podium', 0.5, -0.12, 0.2)], [T('podium', 5, 0.3), at('podium', 0.48, -0.08, 0.175)]), look: at('podium', 0.16, 0, 0.012), fov: 35 },
-    ...(T('last', 6) > T('podium', 5, -0.4) ? [{ id: 'last', from: T('last', 6, -0.25), cam: keys([T('last', 6), at('last', 0.4, 0.02, 0.1)], [T('finish', 6), at('last', 0.5, 0.03, 0.115)]), look: at('last', 0.2, 0, 0.01), track: 0.8, group: ['exit', 'finish'], fov: 46 }] : []),
+    ...(T('last', 6) > T('podium', 5, -0.4) ? [{ id: 'last', from: T('last', 6, -0.25), cam: keys([T('last', 6), at('last', -0.15, 0, 0.16)], [T('finish', 6), at('last', 0.1, 0, 0.16)]), look: at('lane', 0.1, 0, 0), track: 0.8, group: ['exit', 'finish'], fov: 46 }] : []),
     { id: 'end', from: Math.max(T('finish', 6, -0.35), T('podium', 5, 0.4)), cam: keys([T('podium', 6, 0.5), at('podium', 0.55, -0.06, 0.3)], [T('podium', 6, 4), at('podium', 0.85, 0.02, 0.52)]), look: keys([T('podium', 6, 0.5), at('podium', 0.1, 0, 0.01)], [T('podium', 6, 4), at('podium', 0.0, 0, 0.01)]), fov: 38, smooth: 0.6 },
   ];
 }

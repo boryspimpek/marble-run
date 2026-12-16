@@ -1,7 +1,10 @@
 // Marble Run – playback of the baked physics (data/race.json from tools/bake.mjs): marble i at time t,
 // interpolated between the recorded frames (120 fps; positions lerped, rotations slerped). Before 0 – the first
 // frame, after the end – the last one.
-import SIM from './data/race.json' with { type: 'json' };
+import { FILE } from './pick.js';
+
+// the recording of the chosen course (Vite serves JSON as a module, Node needs the attribute)
+const SIM = (globalThis.window ? await import(`./data/${FILE}.json`) : await import(`./data/${FILE}.json`, { with: { type: 'json' } })).default;
 
 const bytes = (b64) => {
   const s = atob(b64);

@@ -4,7 +4,7 @@
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 
-export async function openPage({ width = 540, gpu, ss = 2 } = {}) {
+export async function openPage({ width = 540, gpu, ss = 2, course = 'toys' } = {}) {
   const server = await createServer({ logLevel: 'error', server: { port: 0, open: false } });
   await server.listen();
   const base = server.resolvedUrls.local[0];
@@ -19,7 +19,7 @@ export async function openPage({ width = 540, gpu, ss = 2 } = {}) {
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && logs.push(`[${m.type()}] ${m.text()}`));
   const broken = new Promise((_, no) => page.on('pageerror', (e) => (logs.push(`[pageerror] ${e.message}`), no(e))));
   broken.catch(() => {});
-  await page.goto(`${base}?w=${width}&ss=${ss}&sound=0`);
+  await page.goto(`${base}?w=${width}&ss=${ss}&sound=0&course=${course}`);
   try {
     await Promise.race([page.waitForFunction(() => window.__stage, null, { timeout: 180000 }), broken]);
   } catch (e) {

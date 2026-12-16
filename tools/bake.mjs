@@ -4,8 +4,10 @@
 //
 //   npm run bake [-- --seed 5] [--no-audio] [--max 90]
 //   npm run bake -- --tries 24 [--from 0]     many real races (marbles start a millimetre elsewhere), keeps the best one
+//   npm run bake -- --course winter           the other course (src/race/pick.js)
 //
-// Writes src/race/data/race.json and public/race.mp3 (needs ffmpeg in PATH). Default seed: the one recorded last.
+// Writes src/race/data/race.json and public/race.mp3 (winter: winter.json, winter.mp3; needs ffmpeg in PATH).
+// Default seed: the one recorded last.
 import { writeFile, readFile, mkdir } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import os from 'node:os';
@@ -15,6 +17,7 @@ import { simulate, report, score, FPS, PROP_FPS } from './sim.mjs';
 import { Vector3 } from 'three';
 import { writeAudio } from './audio.mjs';
 import { createTimeline, slowMotions } from '../src/race/time.js';
+import { COURSE, FILE } from '../src/race/pick.js';
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), '..');
@@ -23,7 +26,7 @@ const opt = (k, d) => {
   const i = args.indexOf(`--${k}`);
   return i >= 0 ? args[i + 1] : d;
 };
-const OUT = path.join(ROOT, 'src/race/data/race.json');
+const OUT = path.join(ROOT, `src/race/data/${FILE}.json`);
 const maxT = +opt('max', 220);
 
 if (opt('worker') != null) {
@@ -45,7 +48,7 @@ if (tries) {
   const results = [];
   const one = (s) =>
     new Promise((res) => {
-      const c = spawn(process.execPath, [SELF, '--worker', String(s), '--max', String(maxT)], { cwd: ROOT });
+      const c = spawn(process.execPath, [SELF, '--worker', String(s), '--max', String(maxT), '--course', COURSE], { cwd: ROOT });
       let o = '';
       let e = '';
       c.stdout.on('data', (d) => (o += d));
@@ -137,6 +140,6 @@ if (!args.includes('--no-audio')) {
   const { createAutoCam } = await import('../src/race/autocam.js');
   const cam = createAutoCam({ Vector3 }, { zoom: 1 });
   console.log(`shots [s]: ${cam.shots.map((q) => `${q.id} ${(q.to - q.from).toFixed(1)}${q.to - q.from < 1.5 ? ' TOO SHORT' : ''}`).join(', ')}`);
-  await writeAudio(r, film, cam.at, path.join(ROOT, 'public'));
+  await writeAudio(r, film, cam.at, path.join(ROOT, 'public'), FILE);
 }
 console.log(`film ${film.duration.toFixed(1)} s (race ${duration} s); in film time: jump ${film.toFilm(passes.landing?.[0] ?? 0).toFixed(1)}, finish ${film.toFilm(finish[0].t ?? 0).toFixed(1)} s`);

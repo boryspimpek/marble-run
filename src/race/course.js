@@ -4,6 +4,9 @@ import { buildRun, runPoint, onRun, sampleAt, tagRange, BALL_R } from './geometr
 import { raceZone } from './zones/race.js';
 import { forestZone } from './zones/forest.js';
 import { spaceZone } from './zones/space.js';
+import { START } from './zones/race.js';
+import { COURSE } from './pick.js';
+import { buildWinterCourse } from './winter/course.js';
 
 export const MARBLES = [
   { name: 'red', color: '#e8322e' },
@@ -20,7 +23,11 @@ const START_Y = 1.064; // the finish ends up just above the floor
  * seed – tiny differences of the starting positions (another race with the same course);
  * zone – start at the beginning of this zone instead, one behind the other (for tuning)
  */
-export function buildCourse({ seed = 0, zone = null } = {}) {
+export function buildCourse(o = {}) {
+  return COURSE === 'winter' ? buildWinterCourse(o) : buildToyCourse(o);
+}
+
+function buildToyCourse({ seed = 0, zone = null } = {}) {
   const race = raceZone([0, START_Y, 0], 0);
   const forest = forestZone(race.end.c, race.end.yaw);
   const space = spaceZone([forest.end.c[0], forest.end.c[1] - 0.05, forest.end.c[2]], forest.end.yaw); // a little step down out of the log
@@ -68,5 +75,6 @@ export function buildCourse({ seed = 0, zone = null } = {}) {
     balls,
     finish: { run: E, s: finishS },
     floorY: 0,
+    start: START,
   };
 }

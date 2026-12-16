@@ -29,7 +29,7 @@ const PLAZA = { lanes: 5, island: 0.013, len: 0.15 };
  * boom barrier across the road from lateral x0 to x1 at arclength s: a light arm on a hinge, driven by a weak motor
  * towards target(t) – it rests on a marble instead of crushing it.
  */
-function boom(run, s, x0, x1, target, id, look = 'arm', y = 0.0135) {
+export function boom(run, s, x0, x1, target, id, look = 'arm', y = 0.0135) {
   const at = onRun(run, s, x0, y);
   const dir = Math.sign(x1 - x0);
   const len = Math.abs(x1 - x0);
@@ -47,7 +47,7 @@ function boom(run, s, x0, x1, target, id, look = 'arm', y = 0.0135) {
 }
 
 /** periodic boom: open for `open` seconds every `period`, first opening at t0; 0 → ARM_OPEN within `move` s */
-const blink = (period, open, t0, move = 0.3) => (t) => {
+export const blink = (period, open, t0, move = 0.3) => (t) => {
   const u = (((t - t0) % period) + period) % period;
   return ARM_OPEN * Math.min(smooth(u / move), 1 - smooth((u - open) / move));
 };

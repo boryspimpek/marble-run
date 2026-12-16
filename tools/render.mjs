@@ -1,10 +1,11 @@
 // The whole race to MP4 (vertical, for YouTube Shorts): every frame rendered at an exact time, piped as PNG into
-// ffmpeg together with public/race.mp3. Needs ffmpeg in PATH.
-//   npm run render [-- --w 1080 --fps 30 --from 0 --to 10 --crf 18 --ss 2 --out render/marble-run.mp4 --gpu swiftshader]
+// ffmpeg together with public/race.mp3 (winter: winter.mp3). Needs ffmpeg in PATH.
+//   npm run render [-- --w 1080 --fps 30 --from 0 --to 10 --crf 18 --ss 2 --out render/marble-run.mp4 --gpu swiftshader --course winter]
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { openPage } from './browser.mjs';
+import { COURSE, FILE } from '../src/race/pick.js';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => {
@@ -14,15 +15,15 @@ const opt = (k, d) => {
 const width = +opt('w', 1080);
 const fps = +opt('fps', 30);
 const crf = opt('crf', '18');
-const out = opt('out', `render/marble-run-${width}p${fps}.mp4`);
-const s = await openPage({ width, gpu: opt('gpu'), ss: +opt('ss', 2) });
+const out = opt('out', `render/${COURSE === 'toys' ? 'marble-run' : `marble-run-${COURSE}`}-${width}p${fps}.mp4`);
+const s = await openPage({ width, gpu: opt('gpu'), ss: +opt('ss', 2), course: COURSE });
 const from = +opt('from', 0);
 const to = Math.min(+opt('to', s.duration), s.duration);
 const n = Math.round((to - from) * fps);
 await mkdir(path.dirname(out), { recursive: true });
 const ff = spawn(
   'ffmpeg',
-  ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-i', '-', '-ss', String(from), '-i', 'public/race.mp3',
+  ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-i', '-', '-ss', String(from), '-i', `public/${FILE}.mp3`,
     '-map', '0:v', '-map', '1:a', '-c:v', 'libx264', '-preset', 'slow', '-crf', crf, '-pix_fmt', 'yuv420p', '-profile:v', 'high',
     '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:a', 'aac', '-b:a', '256k', '-ar', '48000',
     '-shortest', '-movflags', '+faststart', out],

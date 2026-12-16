@@ -10,7 +10,11 @@
 import { N, FPS, FRAMES, SIM, DURATION, framePos } from './playback.js';
 import { buildCourse } from './course.js';
 import { createProgress } from './progress.js';
-import { buildShots } from './shots.js';
+import { buildShots as toyShots } from './shots.js';
+import { buildWinterShots } from './winter/shots.js';
+import { COURSE } from './pick.js';
+
+const buildShots = COURSE === 'winter' ? buildWinterShots : toyShots;
 
 const RATE = 30; // camera samples per second
 const PAD = 60; // samples before and after a shot, so that its ends are as smooth as its middle

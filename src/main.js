@@ -2,11 +2,14 @@
 // the sound in sync with the picture, ⚙ (lil-gui) for camera and look, a free camera (C).
 // Time t is the only state: everything (marbles, gate, camera) is computed from t, so scrubbing, pause,
 // screenshots (tools/snap.mjs) and rendering (tools/render.mjs, window.__stage.advanceTo) all agree.
-// URL: ?w=540 – render width (height follows 9:16), ?ss=2 – supersampling, ?sound=0, ?auto=0 (camera from the free camera).
+// URL: ?w=540 – render width (height follows 9:16), ?ss=2 – supersampling, ?sound=0, ?auto=0 (camera from the free camera),
+// ?course=winter – the winter course (src/race/pick.js).
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import GUI from 'lil-gui';
-import { createMarbleScene } from './race/scene.js';
+import { createMarbleScene as toyScene } from './race/scene.js';
+import { createWinterScene } from './race/winter/scene.js';
+import { COURSE, FILE } from './race/pick.js';
 import { createAutoCam } from './race/autocam.js';
 import { DURATION as RACE } from './race/playback.js';
 import { createTimeline, slowMotions } from './race/time.js';
@@ -53,6 +56,7 @@ settings.folder('camera', 'Camera', CAM, {
 });
 
 const autoCam = createAutoCam(THREE, CAM);
+const createMarbleScene = COURSE === 'winter' ? createWinterScene : toyScene;
 const world = createMarbleScene(THREE, { scene, renderer, camera, settings, width: W, height: H, ss: SS, hides: autoCam.hides });
 
 // ---------------------------------------------------------------- time and sound
@@ -60,7 +64,7 @@ let t = 0;
 let paused = true;
 let freeCam = false;
 let last = performance.now();
-const audio = new Audio('race.mp3');
+const audio = new Audio(`${FILE}.mp3`);
 audio.preload = 'auto';
 let sound = url.get('sound') !== '0';
 

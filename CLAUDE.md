@@ -76,6 +76,18 @@ Przed projektowaniem nowego toru lub odcinka przeczytać `docs/zasady-trasy.md` 
 - `src/main.js` – strona: odtwarzacz (Spacja, ←/→ 2 s, Shift 0,1 s, ↑/↓ poprzednie / następne ujęcie, Home, C – wolna kamera, H – sam obraz), ⚙ lil-gui
   (wygląd – NIE zapisuje się; dobre wartości przepisać do kodu), `window.__stage.advanceTo(t)` dla narzędzi.
 
+## Drugi tor: zima (`?course=winter`)
+- Wybór toru: `src/race/pick.js` (`?course=winter` na stronie, `--course winter` lub `COURSE=winter` w narzędziach:
+  `npm run bake -- --course winter --tries 27`, `npm run snap -- --course winter ...`, `npm run render -- --course winter`).
+  Dane `src/race/data/winter.json`, dźwięk `public/winter.mp3`, film `render/marble-run-winter-1080p60.mp4`. Bez parametru = tor zabawek.
+- Kod w `src/race/winter/` (`course.js`, `zones/`, `view/`, `shots.js`, `scene.js`); meta, pokój i konfetti wspólne z torem zabawek.
+- Strefy: góra (budka startowa ze światłami, slalom 3° z flagami na sprężynie – `hinge.k`, rodzaj `spring` w `sim.mjs`,
+  dwa nawroty, przejazd sań z reniferami jak pociąg, skocznia) → wioska (pole śnieżne 2° z kręcącymi się bałwankami w
+  rzędach 3/2, przerwy ≥ 5 cm; lodowa jaskinia z dzwonkami na wolnym zawiasie tuż za ścianą – sięgają 6 mm w pas;
+  spirala wokół choinki; prezenty) → lodowisko (lejek jak czarna dziura) → meta.
+- Lekcje: przerwa 22–44 mm między przeszkodami klinuje dwie kulki; dzwonek/wahadło wiszące w pasie lub pchane silnikiem
+  przytrzymuje wolną kulkę przy ścianie (STUCK). Wybrany wyścig: seed 9.
+
 ## Polecenia
 - `npm run dev` – http://localhost:5173 (`?w=540` – mniejszy kadr, `?sound=0`, `?auto=0`).
 - `npm run snap -- 2.6 9 25 [--w 540] [--ss 2] [--grid]` – zrzuty do `.snapshots/t<czas>.png`, `--grid` skleja je w

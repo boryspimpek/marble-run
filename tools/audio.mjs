@@ -8,8 +8,8 @@ import { BALL_R, runPoint } from '../src/race/geometry.js';
 import { FPS } from './sim.mjs';
 
 /** race – result of simulate(), film – timeline (src/race/time.js): slowed moments sound slower and lower;
- *  camera(t) → { pos, look } (src/race/autocam.js); writes <dir>/race.mp3 */
-export async function writeAudio(race, film, camera, dir) {
+ *  camera(t) → { pos, look } (src/race/autocam.js); writes <dir>/<name>.mp3 */
+export async function writeAudio(race, film, camera, dir, name = 'race') {
   const duration = film.duration;
   const { pos, roll, impacts, course } = race;
   const N = race.order.length;
@@ -65,6 +65,13 @@ export async function writeAudio(race, film, camera, dir) {
     pop: { f: [190, 340, 910], d: [0.035, 0.022, 0.01], g: [1, 0.6, 0.35], click: 1.6, gain: 0.75, thump: 85 }, // party popper
     tick: { f: [520, 1130, 1900], d: [0.008, 0.006, 0.004], g: [1, 0.7, 0.4], click: 0.3, gain: 0.05 }, // a creak is a run of these
     drop: { f: [980, 1510], d: [0.022, 0.012], g: [1, 0.35], click: 0.05, gain: 0.07, tune: 0.9 }, // a splash is a handful of these
+    // winter course
+    snow: { f: [150, 290], d: [0.016, 0.01], g: [1, 0.35], click: 0.35, gain: 0.3 }, // a soft crunch
+    ice: { f: [1450, 2920, 4870, 7300], d: [0.03, 0.02, 0.012, 0.007], g: [1, 0.55, 0.32, 0.18], click: 0.6, gain: 0.45 }, // hard and glassy
+    flap: { f: [880, 1960, 3350], d: [0.026, 0.016, 0.009], g: [1, 0.55, 0.3], click: 0.7, gain: 0.42 }, // a plastic slalom flag
+    bell: { f: [2280, 3420, 5150, 7800], d: [0.5, 0.32, 0.18, 0.09], g: [1, 0.55, 0.35, 0.18], click: 0.35, gain: 0.3, tune: 0.35 }, // a brass jingle bell, each a little differently tuned
+    snowman: { f: [210, 420], d: [0.022, 0.012], g: [1, 0.4], click: 0.25, gain: 0.35, thump: 110 },
+    jingle: { f: [2600, 3900, 5900], d: [0.12, 0.07, 0.04], g: [1, 0.5, 0.25], click: 0.2, gain: 0.07, tune: 0.4 }, // sleigh bells: a shake is a handful of these
   };
   // creaks and splashes are made of many tiny sounds
   const split = (e) => {
@@ -72,6 +79,7 @@ export async function writeAudio(race, film, camera, dir) {
       const m = 14;
       return Array.from({ length: m }, (_, i) => ({ ...e, kind: 'tick', t: e.t - 0.12 + 0.24 * (i / m) ** 0.8 + rnd() * 0.004, v: e.v * (0.4 + Math.sin(((i + 0.5) / m) * Math.PI)) }));
     }
+    if (e.kind === 'shake') return Array.from({ length: 6 }, () => ({ ...e, kind: 'jingle', t: e.t + rnd() * 0.09, v: e.v * (0.5 + rnd()) }));
     if (e.kind === 'splash') return Array.from({ length: 9 }, (_, i) => ({ ...e, kind: 'drop', t: e.t + i * 0.02 + rnd() * 0.03, v: e.v * (0.3 + rnd()) }));
     return [e];
   };
@@ -100,7 +108,7 @@ export async function writeAudio(race, film, camera, dir) {
     }
   }
 
-  const ROLL = { asphalt: { f: 420, q: 1.2, gain: 0.9 }, wood: { f: 380, q: 1.4, gain: 1 }, plastic: { f: 900, q: 3, gain: 1 }, rubber: { f: 260, q: 1.2, gain: 0.6 }, plank: { f: 340, q: 1.6, gain: 1 }, neon: { f: 620, q: 2, gain: 0.9 }, felt: { f: 170, q: 1, gain: 0.45 } };
+  const ROLL = { asphalt: { f: 420, q: 1.2, gain: 0.9 }, wood: { f: 380, q: 1.4, gain: 1 }, plastic: { f: 900, q: 3, gain: 1 }, rubber: { f: 260, q: 1.2, gain: 0.6 }, plank: { f: 340, q: 1.6, gain: 1 }, neon: { f: 620, q: 2, gain: 0.9 }, felt: { f: 170, q: 1, gain: 0.45 }, snow: { f: 210, q: 0.9, gain: 0.6 }, ice: { f: 760, q: 2.2, gain: 0.9 } };
 
   // rolling: band-passed noise whose brightness and loudness follow the speed, wobbling with the rotation
   for (let b = 0; b < N; b++) {
@@ -220,9 +228,9 @@ export async function writeAudio(race, film, camera, dir) {
     wav.writeInt16LE(Math.round(sat(Rch[i] * g) * 23000), 46 + i * 4);
   }
   await mkdir(dir, { recursive: true });
-  const tmp = path.join(dir, 'race.wav');
+  const tmp = path.join(dir, `${name}.wav`);
   await writeFile(tmp, wav);
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', tmp, '-c:a', 'libmp3lame', '-b:a', '192k', path.join(dir, 'race.mp3')]);
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', tmp, '-c:a', 'libmp3lame', '-b:a', '192k', path.join(dir, `${name}.mp3`)]);
   await rm(tmp);
-  console.log(`→ public/race.mp3 (${duration.toFixed(1)} s, gain ${g.toFixed(2)})`);
+  console.log(`→ public/${name}.mp3 (${duration.toFixed(1)} s, gain ${g.toFixed(2)})`);
 }

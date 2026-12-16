@@ -6,7 +6,6 @@ import R from '@dimforge/rapier3d-compat';
 import { buildCourse } from '../src/race/course.js';
 import { createProgress } from '../src/race/progress.js';
 import { runSurface, funnelSurface, sampleAt, vec, qmul, qrot, qaxis, BALL_R } from '../src/race/geometry.js';
-import { START } from '../src/race/zones/race.js';
 
 export const STEPS = 960; // physics steps per second
 export const FPS = 120; // recorded marble frames per second
@@ -29,11 +28,17 @@ export const MAT = {
   rope: { friction: 0.2, restitution: 0.2 },
   mushroom: { friction: 0.8, restitution: 0.95 },
   neon: { friction: 0.5, restitution: 0.45 },
+  // winter course
+  snow: { friction: 0.8, restitution: 0.2 }, // packed snow: soft and draggy
+  ice: { friction: 0.3, restitution: 0.5 },
+  flap: { friction: 0.2, restitution: 0.4 }, // sprung slalom flags (plastic)
+  bell: { friction: 0.25, restitution: 0.6 }, // brass jingle bells
+  snowman: { friction: 0.6, restitution: 0.55 },
 };
 // rolling resistance per surface (Rapier has none), the same for every marble: [coefficient, growth with speed 1/s].
 // On a 1° slope a marble settles at 0.3–0.35 m/s instead of getting faster all the way down. The coefficient itself is
 // small, as for glass: it decides how easily a slow marble comes to rest against an obstacle.
-const ROLLING = { asphalt: [0.0015, 0.8], wood: [0.0015, 0.8], plank: [0.0015, 0.8], felt: [0.003, 1.2], rubber: [0.003, 1], plastic: [0.0015, 0.6], neon: [0.0015, 0.75] };
+const ROLLING = { asphalt: [0.0015, 0.8], wood: [0.0015, 0.8], plank: [0.0015, 0.8], felt: [0.003, 1.2], rubber: [0.003, 1], plastic: [0.0015, 0.6], neon: [0.0015, 0.75], snow: [0.003, 1.2], ice: [0.0013, 0.7] };
 const BRIDGE_ITER = 8; // solver iterations while a rope bridge is active
 const DENSITY = 2500; // glass, kg/m³
 const G = { ball: 1, fixed: 2, prop: 4, arm: 8 };
@@ -100,10 +105,12 @@ export function simulate({ seed = 0, maxT = 220, stuckAfter = 12, tail = 3.5, zo
 
   // ---- props: free bodies, booms and wheels on a hinge with a motor, planks of a rope bridge
   const addProp = (w, p, pose = p, tell = null) => {
-    const kind = p.chain ? 'chain' : p.hinge?.spin ? 'wheel' : p.hinge?.pendulum ? 'swing' : p.hinge ? 'arm' : 'free';
+    // spring: a flap held by a spring (hinge.k), bell: hangs free on its hinge (no motor at all)
+    const kind = p.chain ? 'chain' : p.hinge?.spin ? 'wheel' : p.hinge?.pendulum ? 'swing' : p.hinge?.k ? 'spring' : p.hinge?.free ? 'bell' : p.hinge ? 'arm' : 'free';
     const desc = R.RigidBodyDesc.dynamic().setTranslation(...pose.pos).setRotation(q4(pose.quat)).setCcdEnabled(kind === 'free');
     if (kind === 'arm') desc.setCanSleep(false).setAngularDamping(0.2).setRotation(q4(qmul(p.quat, qaxis(p.hinge.axis, p.target(0) * p.hinge.sign))));
     else if (kind === 'wheel') desc.setCanSleep(false);
+    else if (kind === 'spring' || kind === 'bell') desc.setCanSleep(false).setAngularDamping(kind === 'bell' ? 0.15 : 0.5);
     else if (kind === 'swing') desc.setCanSleep(false).setRotation(q4(qmul(p.quat, qaxis(p.hinge.axis, p.target(0)))));
     else if (kind === 'chain') desc.setCanSleep(false).setLinearDamping(0.6).setAngularDamping(1.2);
     else desc.setLinearDamping(0.1).setAngularDamping(0.6);
@@ -160,7 +167,12 @@ export function simulate({ seed = 0, maxT = 220, stuckAfter = 12, tail = 3.5, zo
       const [x, y, z] = p.hinge.axis;
       pr.joint = world.createImpulseJoint(R.JointData.revolute({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x, y, z }), base, pr.body, true);
       pr.joint.configureMotorModel(R.MotorModel.ForceBased);
+      if (p.hinge.limits) pr.joint.setLimits(...p.hinge.limits);
       if (pr.kind === 'wheel') pr.joint.configureMotorVelocity(p.hinge.spin, p.hinge.torque);
+      else if (pr.kind === 'spring') {
+        const Ib = (pr.body.mass() * p.hinge.len ** 2) / 3;
+        pr.joint.configureMotorPosition(0, p.hinge.k, 2 * Math.sqrt(p.hinge.k * Ib) * (p.hinge.zeta ?? 0.3));
+      } else if (pr.kind === 'bell') pr.joint.configureMotorVelocity(0, p.hinge.friction ?? 0);
       else if (pr.kind === 'swing') {
         pr.K = pr.body.mass() * 9.81 * p.hinge.pendulum * 0.45;
         pr.D = pr.K * 0.02;
@@ -375,7 +387,7 @@ export function simulate({ seed = 0, maxT = 220, stuckAfter = 12, tail = 3.5, zo
           }
         }
       }
-      if (lead >= 0 && lead !== leader && t > START_T) {
+      if (lead >= 0 && lead !== leader && t > course.start.open + 0.7) {
         if (leader != null && (balls[leader].finish != null || balls[lead].s > balls[leader].s + 0.02)) {
           if (balls[leader].finish == null && balls[lead].on.id !== 'V') leadChanges++; // circling round the hole does not count
           leader = lead;
@@ -396,7 +408,6 @@ export function simulate({ seed = 0, maxT = 220, stuckAfter = 12, tail = 3.5, zo
     .sort((a, b) => (a.finish ?? 1e9) - (b.finish ?? 1e9));
   return { course, seed, t, pos, rot, roll, prog: prog_, impacts, props, order, passed, leadChanges, wall: (performance.now() - t0) / 1000 };
 }
-const START_T = START.open + 0.7;
 
 /** how good a race is to watch: everybody home, lead changes, a close finish */
 export function score(r, { want = [0, 1e9] } = {}) {

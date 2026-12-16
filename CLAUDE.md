@@ -89,6 +89,7 @@ Przed projektowaniem nowego toru lub odcinka przeczytać `docs/zasady-trasy.md` 
   przytrzymuje wolną kulkę przy ścianie (STUCK). Wybrany wyścig: seed 9.
 
 ## Polecenia
+- `VITE_COURSE=winter npm run build` – statyczna strona w `dist/` (względne ścieżki, tor też z `#winter` / `#toys`); tak powstał artefakt do oglądania w aplikacji Claude.
 - `npm run dev` – http://localhost:5173 (`?w=540` – mniejszy kadr, `?sound=0`, `?auto=0`).
 - `npm run snap -- 2.6 9 25 [--w 540] [--ss 2] [--grid]` – zrzuty do `.snapshots/t<czas>.png`, `--grid` skleja je w
   `.snapshots/grid.png`; po każdej zmianie obrazu obejrzeć. `-- --cuts [jump exit] --grid --cols 9` – każde ujęcie (lub podane) na

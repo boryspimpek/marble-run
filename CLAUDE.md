@@ -6,8 +6,8 @@ Użytkownikowi chodzi o REALISTYCZNE zachowanie kulek, grafika jest drugorzędna
 
 Przed projektowaniem nowego toru lub odcinka przeczytać `docs/zasady-trasy.md` (układ, spadki, boczne przeszkody, rytm, kamera).
 
-## Pięć filmów
-`src/race/film.js` – wybór filmu: strona `?film=race`, narzędzia `-- --film race`; domyślny jest najnowszy (`sand`). Wspólne: fizyka,
+## Sześć filmów
+`src/race/film.js` – wybór filmu: strona `?film=race`, narzędzia `-- --film race`; domyślny jest najnowszy (`cars`). Wspólne: fizyka,
 silnik kamery, styl, kulki (`lineup.js`). Osobne: tor, ujęcia, scena, nagranie `data/<film>.json` (+ mały `data/<film>.js`, bo Vite nie
 umie importu JSON z atrybutem w `import()`), dźwięk `public/<film>.mp3`.
 - **`race`** – długi wyścig przez trzy strefy; opis poniżej („Jak to działa").
@@ -36,6 +36,11 @@ umie importu JSON z atrybutem w `import()`), dźwięk `public/<film>.mp3`.
   w obrazie liczone z położenia łyżki) → trzęsące się sito → krety (`mole`, wysuwają się i podrzucają kulki) → 40 klocków domina
   (`props`, prawdziwe ciała, każdy na własnym poziomym stopniu) obok toru; popycha je krab w `TIP`, ostatni pada na przycisk, brama otwiera
   się w `GATE`. `GATE` to czas ZMIERZONY – po zmianie klocków lub trasy sprawdzić, kiedy przewraca się ostatni. Próby: 25 z 27 w komplecie.
+- **`cars`** (`src/race/cars/`) – miasteczko autek na dywanie z ulicami (pokój, dzień), ok. 31 s. `course.js`: start na dachu garażu → kubeł,
+  który śmieciarka w `LIFT` podnosi i wysypuje na siebie → ulica: rondo (autobus, traktory, autka krążą) i obracająca się koparka → wóz
+  strażacki trzyma wszystkich, w `LOWER` opuszcza drabinę → laweta: w `DRIVE` rusza, cofa do mety i w `UNLOAD` wysypuje kulki → pachołki →
+  meta, koło samochodowe (jak `MINT`) → podium. Kto nie zdąży przed `LIFT` / `DRIVE`, zostaje (15 z 27 prób w komplecie).
+  Obrót ruchomej rzeczy (`pose`) musi być ciągły w t: zmiana znaku kwaternionu to dla silnika nagły obrót, który wystrzeliwuje kulki.
 
 ## Kadrowanie ręczne (oś czasu)
 Użytkownik sam ustawia kamerę na pasku pod obrazem: `src/editor.js` (przeciągnięcie obrazu = ustawianie kadru, K / dwuklik na osi = zapis

@@ -15,6 +15,7 @@ import { nightShots } from './night/shots.js';
 import { candyShots } from './candy/shots.js';
 import { xmasShots } from './xmas/shots.js';
 import { sandShots } from './sand/shots.js';
+import { carsShots } from './cars/shots.js';
 import { FILM } from './film.js';
 
 const RATE = 30; // camera samples per second
@@ -43,7 +44,7 @@ export function createAutoCam(THREE, P, track = null) {
       );
   }
 
-  const shots = { sand: sandShots, xmas: xmasShots, night: nightShots, candy: candyShots, race: buildShots }[FILM]({ course, passes: SIM.passes });
+  const shots = { cars: carsShots, sand: sandShots, xmas: xmasShots, night: nightShots, candy: candyShots, race: buildShots }[FILM]({ course, passes: SIM.passes });
   shots.forEach((s, i) => (s.to = shots[i + 1]?.from ?? DURATION));
   const sOf = {}; // tag → progress where it begins and ends
   course.runs.forEach(({ run }, r) => run.forEach((q) => q.tag && (sOf[q.tag] = [sOf[q.tag]?.[0] ?? prog.of(r, q.s), prog.of(r, q.s)])));

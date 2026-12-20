@@ -4,7 +4,7 @@
 import { FILM } from './film.js';
 
 // one import per film, so that only its own recording is loaded
-const { default: SIM } = await { sand: () => import('./data/sand.js'), xmas: () => import('./data/xmas.js'), candy: () => import('./data/candy.js'), night: () => import('./data/night.js'), race: () => import('./data/race.js') }[FILM]();
+const { default: SIM } = await { cars: () => import('./data/cars.js'), sand: () => import('./data/sand.js'), xmas: () => import('./data/xmas.js'), candy: () => import('./data/candy.js'), night: () => import('./data/night.js'), race: () => import('./data/race.js') }[FILM]();
 
 const bytes = (b64) => {
   const s = atob(b64);

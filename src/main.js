@@ -14,7 +14,7 @@ import { createAutoCam } from './race/autocam.js';
 import { DURATION as RACE, SIM } from './race/playback.js';
 import { createTimeline, slowMotions } from './race/time.js';
 
-const { createMarbleScene } = await { sand: () => import('./race/sand/scene.js'), xmas: () => import('./race/xmas/scene.js'), candy: () => import('./race/candy/scene.js'), night: () => import('./race/night/scene.js'), race: () => import('./race/scene.js') }[FILM]();
+const { createMarbleScene } = await { cars: () => import('./race/cars/scene.js'), sand: () => import('./race/sand/scene.js'), xmas: () => import('./race/xmas/scene.js'), candy: () => import('./race/candy/scene.js'), night: () => import('./race/night/scene.js'), race: () => import('./race/scene.js') }[FILM]();
 
 const url = new URLSearchParams(location.search);
 // t is film time (= race time as long as race/time.js lists no slow motion)

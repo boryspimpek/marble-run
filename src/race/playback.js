@@ -1,7 +1,10 @@
-// Marble Run – playback of the baked physics (data/race.json from tools/bake.mjs): marble i at time t,
+// Marble Run – playback of the baked physics (data/<film>.json from tools/bake.mjs): marble i at time t,
 // interpolated between the recorded frames (120 fps; positions lerped, rotations slerped). Before 0 – the first
 // frame, after the end – the last one.
-import SIM from './data/race.json' with { type: 'json' };
+import { FILM } from './film.js';
+
+// one import per film, so that only its own recording is loaded
+const { default: SIM } = await { sand: () => import('./data/sand.js'), xmas: () => import('./data/xmas.js'), candy: () => import('./data/candy.js'), night: () => import('./data/night.js'), race: () => import('./data/race.js') }[FILM]();
 
 const bytes = (b64) => {
   const s = atob(b64);

@@ -3,6 +3,7 @@
 // CHROMIUM_PATH – use another Chromium than Playwright's own (e.g. in a cloud container).
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
+import { FILM } from '../src/race/film.js';
 
 export async function openPage({ width = 540, gpu, ss = 2 } = {}) {
   const server = await createServer({ logLevel: 'error', server: { port: 0, open: false } });
@@ -19,7 +20,7 @@ export async function openPage({ width = 540, gpu, ss = 2 } = {}) {
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && logs.push(`[${m.type()}] ${m.text()}`));
   const broken = new Promise((_, no) => page.on('pageerror', (e) => (logs.push(`[pageerror] ${e.message}`), no(e))));
   broken.catch(() => {});
-  await page.goto(`${base}?w=${width}&ss=${ss}&sound=0`);
+  await page.goto(`${base}?film=${FILM}&w=${width}&ss=${ss}&sound=0`);
   try {
     await Promise.race([page.waitForFunction(() => window.__stage, null, { timeout: 180000 }), broken]);
   } catch (e) {

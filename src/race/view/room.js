@@ -5,7 +5,7 @@ import { cyl, ball, book, teddy } from './toys.js';
 
 export const ROOM = { x: [-4.4, 7.4], z: [-3.6, 6.2], h: 4 };
 
-const wallMaterial = (THREE) =>
+const wallMaterial = (THREE, night) =>
   toon(THREE, {
     key: 'wall',
     vPars: 'varying vec3 vW;',
@@ -29,7 +29,7 @@ const wallMaterial = (THREE) =>
       }
       diffuseColor.rgb = c;
     }`,
-    glow: 'totalEmissiveRadiance += diffuseColor.rgb * 0.22;',
+    glow: night ? 'totalEmissiveRadiance += diffuseColor.rgb * vec3( 0.0, 0.005, 0.03 );' : 'totalEmissiveRadiance += diffuseColor.rgb * 0.22;',
   });
 
 /** striped or patchwork cloth: colours by world position */
@@ -51,14 +51,15 @@ const quiltMaterial = (THREE) =>
     }`,
   });
 
-export function buildRoomView(THREE, { plastic, matte }) {
+/** night: dark window with the moon in it */
+export function buildRoomView(THREE, { plastic, matte, night = false }) {
   const group = new THREE.Group();
   const [X0, X1] = ROOM.x;
   const [Z0, Z1] = ROOM.z;
   const H = ROOM.h;
   const b = new ToyBuilder(THREE);
   const s = new ToyBuilder(THREE); // shiny things
-  const wallMat = wallMaterial(THREE);
+  const wallMat = wallMaterial(THREE, night);
   const wall = (w, x, z, ry) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, H), wallMat);
     m.position.set(x, H / 2, z);
@@ -71,10 +72,20 @@ export function buildRoomView(THREE, { plastic, matte }) {
   wall(X1 - X0, (X0 + X1) / 2, Z1, Math.PI);
 
   // ---- window with curtains (wall −x, behind the finish) and a bright sky
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.5), new THREE.MeshBasicMaterial({ color: 0xbfeaff }));
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.5), new THREE.MeshBasicMaterial({ color: night ? 0x16245e : 0xbfeaff }));
   sky.position.set(X0 + 0.02, 2.2, -0.6);
   sky.rotation.y = Math.PI / 2;
   group.add(sky);
+  if (night) {
+    const disc = (r, y, z, c) => {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.15) }));
+      m.position.set(X0 + 0.03, y, z);
+      m.rotation.y = Math.PI / 2;
+      group.add(m);
+    };
+    disc(0.2, 2.62, -0.2, 0xfff3c8);
+    for (let i = 0; i < 22; i++) disc(0.012 + 0.01 * Math.abs(Math.sin(i * 3.7)), 1.5 + 1.4 * Math.abs(Math.sin(i * 12.9)), -1.5 + 1.8 * Math.abs(Math.sin(i * 7.7 + 1)), 0xdfe8ff);
+  }
   for (const z of [-1.62, -0.6, 0.42]) b.add(rbox(0.08, 1.62, 0.09, 0.015), PAL.white, [X0 + 0.05, 2.2, z]);
   for (const y of [1.42, 2.2, 2.98]) b.add(rbox(0.08, 0.09, 2.1, 0.015), PAL.white, [X0 + 0.05, y, -0.6]);
   b.add(rbox(0.2, 0.06, 2.4, 0.015), PAL.white, [X0 + 0.1, 1.36, -0.6]);

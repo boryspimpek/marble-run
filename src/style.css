@@ -1,10 +1,37 @@
 html, body { margin: 0; height: 100%; background: #141210; color: #eee; font: 14px system-ui, sans-serif; overflow: hidden; }
-#view { position: fixed; inset: 0 0 44px 0; display: flex; align-items: center; justify-content: center; }
+#view { position: fixed; inset: 0 0 124px 0; display: flex; align-items: center; justify-content: center; }
 #view canvas { max-width: 100%; max-height: 100%; width: auto !important; height: auto !important; aspect-ratio: 9 / 16; box-shadow: 0 0 40px #000; }
-#bar { position: fixed; left: 0; right: 0; bottom: 0; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: #1d1a17; }
+#bar { position: fixed; left: 0; right: 0; bottom: 0; height: 124px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: #1d1a17; }
 #bar button { background: none; border: 0; color: #eee; font-size: 18px; cursor: pointer; width: 32px; }
 #bar button.on { color: #ffb347; }
-#seek { flex: 1; accent-color: #ffb347; }
 #time { font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; }
 body.hide #bar, body.hide .lil-gui { display: none; }
 body.hide #view { inset: 0; }
+
+/* timeline */
+#editor { flex: 1; min-width: 0; order: 9; user-select: none; }
+#tl-tools { display: flex; align-items: center; gap: 6px; height: 32px; white-space: nowrap; overflow: hidden; font-size: 13px; }
+#bar #tl-tools button { width: auto; font-size: 13px; padding: 4px 9px; border-radius: 5px; background: #332d27; }
+#bar #tl-tools button:hover { background: #463d34; }
+#bar #tl-tools button:disabled { opacity: .35; cursor: default; }
+#bar #tl-tools button.go, #bar #tl-tools button.on { background: #ffb347; color: #221a10; }
+#tl-next { display: inline-flex; gap: 2px; }
+#tl-next.off { opacity: .35; pointer-events: none; }
+#tl-tools .sep { width: 10px; flex: none; }
+#tl-tools .dim, #tl-hint, #tl-state { color: #a89f94; }
+#tl-fov { width: 90px; vertical-align: middle; accent-color: #ffb347; }
+#tl-hint { margin-left: 8px; overflow: hidden; text-overflow: ellipsis; }
+#tl-state { margin-left: auto; }
+#tl-state.bad { color: #ff7b6b; }
+#tl { position: relative; height: 78px; cursor: pointer; touch-action: none; font-size: 11px; background: #26211c; border-radius: 5px; }
+#tl > div { pointer-events: none; }
+#tl-ticks, #tl-blocks, #tl-events, #tl-keys { position: absolute; left: 0; right: 0; }
+#tl-ticks { top: 0; height: 16px; } #tl-blocks { top: 18px; height: 34px; } #tl-events { top: 56px; height: 18px; } #tl-keys { top: 18px; height: 34px; }
+.tick, .event { position: absolute; padding-left: 4px; border-left: 1px solid #5a5046; color: #a89f94; line-height: 16px; }
+.event { color: #8fbf9a; border-color: #4f7a5a; }
+.auto, .own { position: absolute; box-sizing: border-box; height: 34px; padding-left: 9px; line-height: 33px; overflow: hidden; border-left: 1px solid #26211c; background: #3a332c; color: #8d8478; }
+.own { background: #7a5220; color: #ffd9a3; padding-left: 14px; }
+.own.hold { background: #4f4a6b; color: #d5cff5; }
+#tl .key { position: absolute; top: 8px; width: 18px; height: 18px; margin-left: -9px; box-sizing: border-box; transform: rotate(45deg); background: #ffb347; border: 2px solid #26211c; border-radius: 3px; cursor: grab; pointer-events: auto; }
+#tl .key.on { background: #fff; }
+#tl-head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #ff5d4d; }

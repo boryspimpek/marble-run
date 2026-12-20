@@ -89,7 +89,7 @@ export const roadMaterial = (THREE) => toon(THREE, { key: 'road', vPars, vMain, 
 export const plankMaterial = (THREE) => toon(THREE, { key: 'planks', vPars, vMain, fPars, paint: PLANKS, uniforms: colors(THREE, 0xefbd7c, PAL.woodDark, 0x6b4630) });
 
 export const meadowMaterial = (THREE) => toon(THREE, { key: 'meadow', vPars, vMain, fPars, paint: MEADOW, uniforms: colors(THREE, 0x86cf5c, 0x62b54f, PAL.woodDark) });
-export const logMaterial = (THREE) => toon(THREE, { key: 'log', vPars, vMain, fPars, paint: LOG, uniforms: colors(THREE, 0xf0c88c, 0xd39a5c, 0x8a5a38) });
+export const logMaterial = (THREE, a = 0xf0c88c, b = 0xd39a5c, c = 0x8a5a38) => toon(THREE, { key: 'log', vPars, vMain, fPars, paint: LOG, uniforms: colors(THREE, a, b, c) });
 
 /** felt terraces: flat green on top with soft patches and stitches along the rim, layers of earth on the sides */
 export const feltMaterial = (THREE, [x0, x1, z0, z1], top, color = 0x7cc65a) =>

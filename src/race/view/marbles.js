@@ -3,7 +3,7 @@
 // glass marble. Every marble has its own pattern, which also makes the rolling easy to see.
 import { toon } from '../toon.js';
 import { BALL_R } from '../geometry.js';
-import { MARBLES } from '../course.js';
+import { MARBLES } from '../lineup.js';
 
 const PATTERNS = /* glsl */ `
 varying vec3 vO;

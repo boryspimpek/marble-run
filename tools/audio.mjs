@@ -8,8 +8,8 @@ import { BALL_R, runPoint } from '../src/race/geometry.js';
 import { FPS } from './sim.mjs';
 
 /** race – result of simulate(), film – timeline (src/race/time.js): slowed moments sound slower and lower;
- *  camera(t) → { pos, look } (src/race/autocam.js); writes <dir>/race.mp3 */
-export async function writeAudio(race, film, camera, dir) {
+ *  camera(t) → { pos, look } (src/race/autocam.js); writes <dir>/<name>.mp3 */
+export async function writeAudio(race, film, camera, dir, name) {
   const duration = film.duration;
   const { pos, roll, impacts, course } = race;
   const N = race.order.length;
@@ -61,6 +61,16 @@ export async function writeAudio(race, film, camera, dir) {
     felt: { f: [170, 330], d: [0.02, 0.012], g: [1, 0.4], click: 0.12, gain: 0.3 },
     mushroom: { f: [295, 590, 1010], d: [0.06, 0.035, 0.015], g: [1, 0.5, 0.2], click: 0.2, gain: 0.5, thump: 120, tune: 0.25 }, // springy rubber cap
     swing: { f: [410, 870, 1500, 2300], d: [0.045, 0.028, 0.014, 0.008], g: [1, 0.6, 0.3, 0.15], click: 0.6, gain: 0.5, thump: 130 }, // a heavy log
+    leaf: { f: [340, 720, 1350], d: [0.016, 0.01, 0.006], g: [1, 0.6, 0.4], click: 0.9, gain: 0.3 }, // a stiff felt leaf
+    moss: { f: [240, 510, 980], d: [0.03, 0.018, 0.008], g: [1, 0.5, 0.2], click: 0.35, gain: 0.5, thump: 120 }, // hollow wood under moss
+    biscuit: { f: [880, 1790, 2950, 4300], d: [0.03, 0.018, 0.01, 0.006], g: [1, 0.55, 0.3, 0.2], click: 0.8, gain: 0.5, thump: 180, tune: 0.35 }, // crisp, every step a bit different
+    sand: { f: [290, 610, 1300], d: [0.012, 0.008, 0.005], g: [1, 0.45, 0.25], click: 0.5, gain: 0.5, thump: 105, tune: 0.3 }, // dry and short
+    ice: { f: [1450, 2900, 4700, 6800], d: [0.05, 0.03, 0.018, 0.01], g: [1, 0.6, 0.35, 0.2], click: 0.8, gain: 0.42, thump: 210, tune: 0.15 }, // clear ring
+    snow: { f: [210, 420, 900], d: [0.014, 0.009, 0.005], g: [1, 0.4, 0.15], click: 0.25, gain: 0.5, thump: 95, tune: 0.3 }, // dull
+    toy: { f: [760, 1580, 2700], d: [0.026, 0.015, 0.008], g: [1, 0.5, 0.25], click: 0.7, gain: 0.45, thump: 150, tune: 0.35 },
+    sledge: { f: [430, 980, 1750, 2900], d: [0.03, 0.018, 0.01, 0.006], g: [1, 0.6, 0.3, 0.15], click: 0.7, gain: 0.5, thump: 140, tune: 0.2 },
+    jelly: { f: [120, 205, 340], d: [0.09, 0.06, 0.03], g: [1, 0.7, 0.3], click: 0.1, gain: 0.75, thump: 80, tune: 0.2 }, // boing
+    gum: { f: [520, 1120, 2100], d: [0.03, 0.017, 0.009], g: [1, 0.5, 0.25], click: 0.5, gain: 0.45, thump: 140, tune: 0.4 },
     rope: { f: [260, 520], d: [0.014, 0.008], g: [1, 0.4], click: 0.3, gain: 0.22 },
     pop: { f: [190, 340, 910], d: [0.035, 0.022, 0.01], g: [1, 0.6, 0.35], click: 1.6, gain: 0.75, thump: 85 }, // party popper
     tick: { f: [520, 1130, 1900], d: [0.008, 0.006, 0.004], g: [1, 0.7, 0.4], click: 0.3, gain: 0.05 }, // a creak is a run of these
@@ -79,7 +89,7 @@ export async function writeAudio(race, film, camera, dir) {
   // the party poppers: for the winner and when everybody is home
   const home = race.order.filter((o) => o.finish != null);
   const fq = runPoint(course.finish.run, course.finish.s, 0, 0.03);
-  if (home.length) for (const t of [home[0].finish, home.at(-1).finish]) for (const d of [0, 0.045]) toys.push({ t: t + d, kind: 'pop', v: 0.9, x: fq[0], y: fq[1], z: fq[2] + (d ? 0.1 : -0.1) });
+  if (home.length && course.poppers !== false) for (const t of [home[0].finish, home.at(-1).finish]) for (const d of [0, 0.045]) toys.push({ t: t + d, kind: 'pop', v: 0.9, x: fq[0], y: fq[1], z: fq[2] + (d ? 0.1 : -0.1) });
   const events = [...impacts, ...toys];
   for (const e of events) {
     const M = MODES[e.kind] ?? MODES.wood;
@@ -100,7 +110,7 @@ export async function writeAudio(race, film, camera, dir) {
     }
   }
 
-  const ROLL = { asphalt: { f: 420, q: 1.2, gain: 0.9 }, wood: { f: 380, q: 1.4, gain: 1 }, plastic: { f: 900, q: 3, gain: 1 }, rubber: { f: 260, q: 1.2, gain: 0.6 }, plank: { f: 340, q: 1.6, gain: 1 }, neon: { f: 620, q: 2, gain: 0.9 }, felt: { f: 170, q: 1, gain: 0.45 } };
+  const ROLL = { asphalt: { f: 420, q: 1.2, gain: 0.9 }, wood: { f: 380, q: 1.4, gain: 1 }, plastic: { f: 900, q: 3, gain: 1 }, rubber: { f: 260, q: 1.2, gain: 0.6 }, plank: { f: 340, q: 1.6, gain: 1 }, neon: { f: 620, q: 2, gain: 0.9 }, felt: { f: 170, q: 1, gain: 0.45 }, moss: { f: 260, q: 1.2, gain: 0.7 }, biscuit: { f: 400, q: 1.4, gain: 0.9 }, jelly: { f: 160, q: 1, gain: 0.4 }, sand: { f: 520, q: 0.9, gain: 0.8 }, ice: { f: 1100, q: 2.2, gain: 0.8 }, snow: { f: 240, q: 1, gain: 0.8 }, sledge: { f: 360, q: 1.4, gain: 0.8 } };
 
   // rolling: band-passed noise whose brightness and loudness follow the speed, wobbling with the rotation
   for (let b = 0; b < N; b++) {
@@ -220,9 +230,9 @@ export async function writeAudio(race, film, camera, dir) {
     wav.writeInt16LE(Math.round(sat(Rch[i] * g) * 23000), 46 + i * 4);
   }
   await mkdir(dir, { recursive: true });
-  const tmp = path.join(dir, 'race.wav');
+  const tmp = path.join(dir, `${name}.wav`);
   await writeFile(tmp, wav);
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', tmp, '-c:a', 'libmp3lame', '-b:a', '192k', path.join(dir, 'race.mp3')]);
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', tmp, '-c:a', 'libmp3lame', '-b:a', '192k', path.join(dir, `${name}.mp3`)]);
   await rm(tmp);
-  console.log(`→ public/race.mp3 (${duration.toFixed(1)} s, gain ${g.toFixed(2)})`);
+  console.log(`→ public/${name}.mp3 (${duration.toFixed(1)} s, gain ${g.toFixed(2)})`);
 }

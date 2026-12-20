@@ -11,12 +11,18 @@ import { N, FPS, FRAMES, SIM, DURATION, framePos } from './playback.js';
 import { buildCourse } from './course.js';
 import { createProgress } from './progress.js';
 import { buildShots } from './shots.js';
+import { nightShots } from './night/shots.js';
+import { candyShots } from './candy/shots.js';
+import { xmasShots } from './xmas/shots.js';
+import { sandShots } from './sand/shots.js';
+import { FILM } from './film.js';
 
 const RATE = 30; // camera samples per second
 const PAD = 60; // samples before and after a shot, so that its ends are as smooth as its middle
 const ASPECT = 9 / 16;
 
-export function createAutoCam(THREE, P) {
+/** track – the camera set by hand (camtrack.js): where it has something to say, it goes first */
+export function createAutoCam(THREE, P, track = null) {
   const course = buildCourse();
   const prog = createProgress(course);
   const n = Math.ceil((FRAMES / FPS) * RATE) + 1;
@@ -37,7 +43,7 @@ export function createAutoCam(THREE, P) {
       );
   }
 
-  const shots = buildShots({ course, passes: SIM.passes });
+  const shots = { sand: sandShots, xmas: xmasShots, night: nightShots, candy: candyShots, race: buildShots }[FILM]({ course, passes: SIM.passes });
   shots.forEach((s, i) => (s.to = shots[i + 1]?.from ?? DURATION));
   const sOf = {}; // tag → progress where it begins and ends
   course.runs.forEach(({ run }, r) => run.forEach((q) => q.tag && (sOf[q.tag] = [sOf[q.tag]?.[0] ?? prog.of(r, q.s), prog.of(r, q.s)])));
@@ -159,6 +165,8 @@ export function createAutoCam(THREE, P) {
     shots,
     /** camera position, target, lens and place for time t */
     at(t) {
+      const own = track?.at(t);
+      if (own) return { pos: pos.set(...own.pos), look: look.set(...own.look), fov: own.fov, inside: null, shot: -1 };
       let i = shots.length - 1;
       while (i > 0 && shots[i].from > t + 1e-6) i--;
       const c = shots[i].data;

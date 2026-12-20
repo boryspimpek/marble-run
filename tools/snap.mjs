@@ -10,6 +10,7 @@ const take = (k, d) => {
   const i = args.indexOf(`--${k}`);
   return i >= 0 ? +args.splice(i, 2)[1] : d;
 };
+if (args.includes('--film')) args.splice(args.indexOf('--film'), 2); // read by src/race/film.js
 const width = take('w', 540);
 const ss = take('ss', 2);
 const cols = take('cols', 6);

@@ -1,15 +1,20 @@
 // Marble Run – the page: a fixed 1080×1920 picture (YouTube Short) fitted into the window, the player bar,
-// the sound in sync with the picture, ⚙ (lil-gui) for camera and look, a free camera (C).
+// a timeline where the camera is set by hand (editor.js), the sound in sync with the picture, ⚙ (lil-gui) for camera and look, a free camera (C).
 // Time t is the only state: everything (marbles, gate, camera) is computed from t, so scrubbing, pause,
 // screenshots (tools/snap.mjs) and rendering (tools/render.mjs, window.__stage.advanceTo) all agree.
-// URL: ?w=540 – render width (height follows 9:16), ?ss=2 – supersampling, ?sound=0, ?auto=0 (camera from the free camera).
+// URL: ?w=540 – render width (height follows 9:16), ?ss=2 – supersampling, ?sound=0, ?auto=0 (camera from the free camera),
+// ?film=race – another film (race/film.js).
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import GUI from 'lil-gui';
-import { createMarbleScene } from './race/scene.js';
+import { FILM } from './race/film.js';
+import { createCamTrack } from './race/camtrack.js';
+import { createEditor } from './editor.js';
 import { createAutoCam } from './race/autocam.js';
-import { DURATION as RACE } from './race/playback.js';
+import { DURATION as RACE, SIM } from './race/playback.js';
 import { createTimeline, slowMotions } from './race/time.js';
+
+const { createMarbleScene } = await { sand: () => import('./race/sand/scene.js'), xmas: () => import('./race/xmas/scene.js'), candy: () => import('./race/candy/scene.js'), night: () => import('./race/night/scene.js'), race: () => import('./race/scene.js') }[FILM]();
 
 const url = new URLSearchParams(location.search);
 // t is film time (= race time as long as race/time.js lists no slow motion)
@@ -28,7 +33,6 @@ document.getElementById('view').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, W / H, 0.01, 50);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enabled = false;
 
 // ---------------------------------------------------------------- ⚙ (lil-gui, not saved – copy values into the code)
 const gui = new GUI({ title: '⚙ Settings' });
@@ -52,7 +56,9 @@ settings.folder('camera', 'Camera', CAM, {
   zoom: { label: 'zoom ×', min: 0.3, max: 3, step: 0.02 },
 });
 
-const autoCam = createAutoCam(THREE, CAM);
+// frames set by hand on the timeline (none yet: the server answers with a page or 404)
+const track = createCamTrack(await fetch(`${FILM}.camera.json`, { cache: 'no-store' }).then((r) => r.json()).catch(() => []));
+const autoCam = createAutoCam(THREE, CAM, track);
 const world = createMarbleScene(THREE, { scene, renderer, camera, settings, width: W, height: H, ss: SS, hides: autoCam.hides });
 
 // ---------------------------------------------------------------- time and sound
@@ -60,7 +66,7 @@ let t = 0;
 let paused = true;
 let freeCam = false;
 let last = performance.now();
-const audio = new Audio('race.mp3');
+const audio = new Audio(`${FILM}.mp3`);
 audio.preload = 'auto';
 let sound = url.get('sound') !== '0';
 
@@ -86,13 +92,12 @@ function frame(filmTime, view) {
 // ---------------------------------------------------------------- player bar
 const $ = (id) => document.getElementById(id);
 const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
-$('seek').max = DURATION;
 const syncBar = () => {
-  $('seek').value = t;
   $('time').textContent = fmt(t);
   $('play').textContent = paused ? '▶' : '❚❚';
   $('mute').textContent = sound ? '🔊' : '🔇';
   $('cam').classList.toggle('on', freeCam);
+  editor.sync();
 };
 const seek = (v) => {
   t = Math.max(0, Math.min(DURATION, v));
@@ -115,21 +120,45 @@ $('mute').onclick = () => {
     audio.play().catch(() => {});
   }
 };
-$('seek').oninput = (e) => seek(+e.target.value);
-const toggleCam = () => {
-  freeCam = !freeCam;
-  controls.enabled = freeCam;
-};
+const toggleCam = () => (freeCam = !freeCam);
+// touching the picture = framing: the camera stays where you put it until the frame is saved (K) or dropped (Esc)
+controls.enabled = true;
+controls.addEventListener('start', () => (freeCam = true));
+const editor = createEditor({
+  el: $('editor'),
+  track,
+  shots: autoCam.shots,
+  passes: SIM.passes,
+  // the timeline speaks race time
+  player: {
+    duration: RACE,
+    time: () => film.toRace(t),
+    seek: (v) => seek(film.toFilm(v)),
+    pause: () => paused || togglePlay(),
+    framing: () => freeCam,
+    stopFraming: () => (freeCam = false),
+    view: () => ({ pos: camera.position.toArray(), look: controls.target.toArray(), fov: camera.fov }),
+    lens(fov) {
+      freeCam = true;
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    },
+  },
+});
 $('cam').onclick = toggleCam;
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
   if (e.code === 'Space') togglePlay();
   else if (e.code === 'ArrowLeft') seek(t - (e.shiftKey ? 0.1 : 2));
   else if (e.code === 'ArrowRight') seek(t + (e.shiftKey ? 0.1 : 2));
-  else if (e.code === 'ArrowDown') seek(film.toFilm(autoCam.shots.find((s) => s.from > film.toRace(t) + 0.02)?.from ?? RACE));
-  else if (e.code === 'ArrowUp') seek(film.toFilm(autoCam.shots.findLast((s) => s.from < film.toRace(t) - 0.5)?.from ?? 0));
+  else if (e.code === 'ArrowDown') seek(film.toFilm(editor.marks().find((m) => m > film.toRace(t) + 0.02) ?? RACE));
+  else if (e.code === 'ArrowUp') seek(film.toFilm(editor.marks().findLast((m) => m < film.toRace(t) - (paused ? 0.02 : 0.5)) ?? 0));
   else if (e.code === 'Home') seek(0);
-  else if (e.code === 'KeyC') toggleCam();
+  else if (e.code === 'KeyK') editor.add();
+  else if (e.code === 'Delete') editor.remove();
+  else if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey)) editor.undo();
+  else if (e.code === 'Escape') freeCam = false;
+  else if (e.code === 'KeyC' && !e.ctrlKey) toggleCam();
   else if (e.code === 'KeyH') document.body.classList.toggle('hide');
   else return;
   e.preventDefault();

@@ -6,7 +6,6 @@ import R from '@dimforge/rapier3d-compat';
 import { buildCourse } from '../src/race/course.js';
 import { createProgress } from '../src/race/progress.js';
 import { runSurface, funnelSurface, sampleAt, vec, qmul, qrot, qaxis, BALL_R } from '../src/race/geometry.js';
-import { START } from '../src/race/zones/race.js';
 
 export const STEPS = 960; // physics steps per second
 export const FPS = 120; // recorded marble frames per second
@@ -29,11 +28,21 @@ export const MAT = {
   rope: { friction: 0.2, restitution: 0.2 },
   mushroom: { friction: 0.8, restitution: 0.95 },
   neon: { friction: 0.5, restitution: 0.45 },
+  leaf: { friction: 0.25, restitution: 0.2 },
+  moss: { friction: 0.6, restitution: 0.3 },
+  biscuit: { friction: 0.5, restitution: 0.4 },
+  jelly: { friction: 0.5, restitution: 0.86 },
+  gum: { friction: 0.5, restitution: 0.6 },
+  sand: { friction: 0.55, restitution: 0.12 },
+  ice: { friction: 0.12, restitution: 0.4 },
+  snow: { friction: 0.45, restitution: 0.18 },
+  toy: { friction: 0.3, restitution: 0.6 },
+  sledge: { friction: 0.4, restitution: 0.15 },
 };
 // rolling resistance per surface (Rapier has none), the same for every marble: [coefficient, growth with speed 1/s].
 // On a 1° slope a marble settles at 0.3–0.35 m/s instead of getting faster all the way down. The coefficient itself is
 // small, as for glass: it decides how easily a slow marble comes to rest against an obstacle.
-const ROLLING = { asphalt: [0.0015, 0.8], wood: [0.0015, 0.8], plank: [0.0015, 0.8], felt: [0.003, 1.2], rubber: [0.003, 1], plastic: [0.0015, 0.6], neon: [0.0015, 0.75] };
+const ROLLING = { asphalt: [0.0015, 0.8], wood: [0.0015, 0.8], plank: [0.0015, 0.8], felt: [0.003, 1.2], rubber: [0.003, 1], plastic: [0.0015, 0.6], neon: [0.0015, 0.75], moss: [0.0015, 0.8], biscuit: [0.0015, 0.8], jelly: [0.004, 1.5], sand: [0.002, 1], ice: [0.0008, 0.35], snow: [0.0018, 1], sledge: [0.003, 1.2] };
 const BRIDGE_ITER = 8; // solver iterations while a rope bridge is active
 const DENSITY = 2500; // glass, kg/m³
 const G = { ball: 1, fixed: 2, prop: 4, arm: 8 };
@@ -44,6 +53,7 @@ await R.init();
 /** zone: only this zone (marbles roll in one after another) – for tuning it without waiting for the rest */
 export function simulate({ seed = 0, maxT = 220, stuckAfter = 12, tail = 3.5, zone = null } = {}) {
   const course = buildCourse({ seed, zone });
+  const START_T = course.open + 0.7;
   const prog = createProgress(course);
   const world = new R.World({ x: 0, y: -9.81, z: 0 });
   world.timestep = DT;
@@ -100,10 +110,10 @@ export function simulate({ seed = 0, maxT = 220, stuckAfter = 12, tail = 3.5, zo
 
   // ---- props: free bodies, booms and wheels on a hinge with a motor, planks of a rope bridge
   const addProp = (w, p, pose = p, tell = null) => {
-    const kind = p.chain ? 'chain' : p.hinge?.spin ? 'wheel' : p.hinge?.pendulum ? 'swing' : p.hinge ? 'arm' : 'free';
+    const kind = p.chain ? 'chain' : p.hinge?.spin ? 'wheel' : p.hinge?.spring ? 'flap' : p.hinge?.pendulum ? 'swing' : p.hinge ? 'arm' : 'free';
     const desc = R.RigidBodyDesc.dynamic().setTranslation(...pose.pos).setRotation(q4(pose.quat)).setCcdEnabled(kind === 'free');
     if (kind === 'arm') desc.setCanSleep(false).setAngularDamping(0.2).setRotation(q4(qmul(p.quat, qaxis(p.hinge.axis, p.target(0) * p.hinge.sign))));
-    else if (kind === 'wheel') desc.setCanSleep(false);
+    else if (kind === 'wheel' || kind === 'flap') desc.setCanSleep(false);
     else if (kind === 'swing') desc.setCanSleep(false).setRotation(q4(qmul(p.quat, qaxis(p.hinge.axis, p.target(0)))));
     else if (kind === 'chain') desc.setCanSleep(false).setLinearDamping(0.6).setAngularDamping(1.2);
     else desc.setLinearDamping(0.1).setAngularDamping(0.6);
@@ -161,6 +171,7 @@ export function simulate({ seed = 0, maxT = 220, stuckAfter = 12, tail = 3.5, zo
       pr.joint = world.createImpulseJoint(R.JointData.revolute({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x, y, z }), base, pr.body, true);
       pr.joint.configureMotorModel(R.MotorModel.ForceBased);
       if (pr.kind === 'wheel') pr.joint.configureMotorVelocity(p.hinge.spin, p.hinge.torque);
+      else if (pr.kind === 'flap') pr.joint.configureMotorPosition(0, p.hinge.spring, p.hinge.damping); // bends away, springs back
       else if (pr.kind === 'swing') {
         pr.K = pr.body.mass() * 9.81 * p.hinge.pendulum * 0.45;
         pr.D = pr.K * 0.02;
@@ -396,7 +407,6 @@ export function simulate({ seed = 0, maxT = 220, stuckAfter = 12, tail = 3.5, zo
     .sort((a, b) => (a.finish ?? 1e9) - (b.finish ?? 1e9));
   return { course, seed, t, pos, rot, roll, prog: prog_, impacts, props, order, passed, leadChanges, wall: (performance.now() - t0) / 1000 };
 }
-const START_T = START.open + 0.7;
 
 /** how good a race is to watch: everybody home, lead changes, a close finish */
 export function score(r, { want = [0, 1e9] } = {}) {
@@ -408,7 +418,9 @@ export function score(r, { want = [0, 1e9] } = {}) {
   // a pack that stays together fits into the picture: how far the fifth marble is behind the first, on average
   const packs = Object.values(r.passed).map((v) => Object.values(v).sort((a, b) => a - b)).filter((a) => a.length > 4).map((a) => a[4] - a[0]);
   const pack = packs.reduce((s, x) => s + x, 0) / packs.length;
-  return r.leadChanges * 1.5 - gap * 4 - all * 1.2 - pack * 2.5 - Math.max(0, want[0] - len, len - want[1]) * 2;
+  // marbles wedged before the podium spoil the last picture
+  const away = r.passed.lane && r.t > fin.at(-1).finish + 2 ? r.order.length - Object.keys(r.passed.podium ?? {}).length : 0;
+  return r.leadChanges * 1.5 - away * 6 - gap * 4 - all * 1.2 - pack * 2.5 - Math.max(0, want[0] - len, len - want[1]) * 2;
 }
 
 export function report(r) {

@@ -6,6 +6,45 @@ Użytkownikowi chodzi o REALISTYCZNE zachowanie kulek, grafika jest drugorzędna
 
 Przed projektowaniem nowego toru lub odcinka przeczytać `docs/zasady-trasy.md` (układ, spadki, boczne przeszkody, rytm, kamera).
 
+## Pięć filmów
+`src/race/film.js` – wybór filmu: strona `?film=race`, narzędzia `-- --film race`; domyślny jest najnowszy (`sand`). Wspólne: fizyka,
+silnik kamery, styl, kulki (`lineup.js`). Osobne: tor, ujęcia, scena, nagranie `data/<film>.json` (+ mały `data/<film>.js`, bo Vite nie
+umie importu JSON z atrybutem w `import()`), dźwięk `public/<film>.mp3`.
+- **`race`** – długi wyścig przez trzy strefy; opis poniżej („Jak to działa").
+- **`night`** (`src/race/night/`) – nocny las, ok. 30 s całego filmu, ok. 6 m toru. `course.js`: start przy domku (bramka 3,4 s) → 6
+  sprężynujących liści na 3° (rodzaj `flap` w `sim.mjs`: zawias ze sprężyną) → nawrót → rozwidlenie wokół karuzeli na pniu (kręci się,
+  więc nikt pod nią nie staje) → most zwodzony (`movers`, opada OD kulek; `BRIDGE_AT` tak, żeby zdążyli prawie wszyscy) → dziupla
+  wielkiego drzewa: 6 korzeni-półek, 5°, co ok. 5 cm → wylot między korzeniami → meta przy ognisku. Liście gęściej niż co 17 cm
+  rozciągają stawkę do 5 s.
+  `scene.js` – noc: słaby księżyc z cieniem + lampki (`lamp`, PointLight bez cieni), świecące rzeczy w budowniczym `g`; drzewo
+  (`treeShell` w `toys.js`) budzi się, gdy opada most; muchomory przy torze mety zapalają się kolorem kulki, która przy nich stanęła.
+  `shots.js` – od nawrotu do drzewa kulki jadą w lewo, kamera stoi przed lasem.
+- **`candy`** (`src/race/candy/`) – zwariowana fabryka słodyczy na stole urodzinowym, w dzień, ok. 28 s. `course.js`: start (bramka `OPEN`
+  4 s) → prawdziwa pętla (r 6,2 cm, za nią wielki donut) → lizakowe koło podnoszące kulki (`props`, silnik) → 8 schodków z ciastek →
+  skok na galaretce → plansza pinballa (żelki + 4 kręcące się donuty) → paszcza potwora: zęby trzymają wszystkich do `BURP`, dlatego
+  finisz jest zawsze ciasny → język → meta → miętówka (`MINT`) obraca się przy zwężeniu przed podium; bez niej dwie kulki klinują się
+  obok siebie w co drugim wyścigu → świeczki zapalają się kolorem kulki. Tu spadki są większe niż 1° z konieczności (pętla, schodki, plansza).
+  `monster.js` – potwór (oczy, beknięcie), `surfaces.js` – lukier, język, galaretka. Próby (`--tries`) liczą tu też 2,5 s po mecie.
+- **`xmas`** (`src/race/xmas/`) – zimowe miasteczko pod choinką, zmierzch, ok. 26 s. `course.js`: start przy chatce → sanki (`movers`:
+  `sled(t)` jedzie po `hill`, klapy `tailgate` / `nose`; hamują łagodnie, kulki opierają się o przód) → staw (`ice`, pary łyżwiarzy,
+  bałwanki) → prezent: płyta zbiera wszystkich do `LID`, odchyla się i w `BOING` wyrzuca ich prostopadle do siebie → korytko → wielka
+  śnieżka (`props`, lekka, prawdziwe ciało) goni ich i klinuje się w bramie węższej od niej → meta, bombka jak `MINT` → podium.
+  Kto nie zdąży do prezentu przed `LID`, zostaje (ok. 15 z 27 prób w komplecie). `scene.js`: teren `groundAt` układa się sam pod torem
+  (`bed`), więc nie ma filarów; po zmianie toru nic nie trzeba poprawiać.
+- **`sand`** (`src/race/sand/`) – piaskownica w ogrodzie, słońce, ok. 25 s (jedyny film poza pokojem: trawnik, płot i niebo są w `scene.js`).
+  `course.js`: start na zamku z piasku → kręty rowek → koparka (`movers` `scoop`: `GRAB` podnosi, obraca się, w `DUMP` wysypuje; ramię
+  w obrazie liczone z położenia łyżki) → trzęsące się sito → krety (`mole`, wysuwają się i podrzucają kulki) → 40 klocków domina
+  (`props`, prawdziwe ciała, każdy na własnym poziomym stopniu) obok toru; popycha je krab w `TIP`, ostatni pada na przycisk, brama otwiera
+  się w `GATE`. `GATE` to czas ZMIERZONY – po zmianie klocków lub trasy sprawdzić, kiedy przewraca się ostatni. Próby: 25 z 27 w komplecie.
+
+## Kadrowanie ręczne (oś czasu)
+Użytkownik sam ustawia kamerę na pasku pod obrazem: `src/editor.js` (przeciągnięcie obrazu = ustawianie kadru, K / dwuklik na osi = zapis
+klatki, potem Glide / Hold + cut / Auto film). Klatki: `public/<film>.camera.json` (zapis od razu przez serwer dev, `vite.config.js`),
+liczy je `src/race/camtrack.js`; `autocam.at` daje im pierwszeństwo przed `shots.js`, więc działają też w snap, render i dźwięku.
+NIE nadpisywać ani nie kasować tego pliku – to praca użytkownika. Las rozstawia się (`hides`) tylko według automatycznych ujęć, żeby
+drzewa nie skakały podczas kadrowania. Po skończonym kadrowaniu `npm run bake` (dźwięk słychać od kamery), potem render.
+Klatki mają stałe czasy: po zmianie toru lub `seed` trzeba je ustawić od nowa.
+
 ## Jak to działa
 - Fizyka liczona RAZ: `npm run bake` (`tools/bake.mjs`; symulacja `tools/sim.mjs`: Rapier, 960 kroków/s, CCD, kulki 22 mm
   ze szkła, materiały `MAT`; dźwięk `tools/audio.mjs` z kontaktów i odgłosów zabawek, wymaga ffmpeg) →
@@ -73,7 +112,7 @@ Przed projektowaniem nowego toru lub odcinka przeczytać `docs/zasady-trasy.md` 
 - Przed startem (`START.open`, 7,4 s) film pokazuje cały tor; pociąg, młyn i kłody naprawdę już się ruszają.
 - Dźwięk słychać stamtąd, gdzie stoi kamera, więc po zmianie ujęć `npm run bake` (ten sam `seed` = ten sam wyścig).
 - Wybór wyścigu (`score` w `sim.mjs`): zmiany lidera, ciasny finisz, zwarta stawka (więcej kulek w kadrze).
-- `src/main.js` – strona: odtwarzacz (Spacja, ←/→ 2 s, Shift 0,1 s, ↑/↓ poprzednie / następne ujęcie, Home, C – wolna kamera, H – sam obraz), ⚙ lil-gui
+- `src/main.js` – strona: odtwarzacz (Spacja, ←/→ 2 s, Shift 0,1 s, ↑/↓ poprzednie / następne ujęcie lub klatka, Home, K – zapis kadru, Delete, Ctrl+Z, Esc – koniec kadrowania, C – wolna kamera, H – sam obraz), ⚙ lil-gui
   (wygląd – NIE zapisuje się; dobre wartości przepisać do kodu), `window.__stage.advanceTo(t)` dla narzędzi.
 
 ## Polecenia

@@ -5,7 +5,9 @@
 //   npm run bake [-- --seed 5] [--no-audio] [--max 90]
 //   npm run bake -- --tries 24 [--from 0]     many real races (marbles start a millimetre elsewhere), keeps the best one
 //
-// Writes src/race/data/race.json and public/race.mp3 (needs ffmpeg in PATH). Default seed: the one recorded last.
+//   … --film race                             another film (src/race/film.js)
+//
+// Writes src/race/data/<film>.json and public/<film>.mp3 (needs ffmpeg in PATH). Default seed: the one recorded last.
 import { writeFile, readFile, mkdir } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import os from 'node:os';
@@ -15,6 +17,7 @@ import { simulate, report, score, FPS, PROP_FPS } from './sim.mjs';
 import { Vector3 } from 'three';
 import { writeAudio } from './audio.mjs';
 import { createTimeline, slowMotions } from '../src/race/time.js';
+import { FILM } from '../src/race/film.js';
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), '..');
@@ -23,12 +26,12 @@ const opt = (k, d) => {
   const i = args.indexOf(`--${k}`);
   return i >= 0 ? args[i + 1] : d;
 };
-const OUT = path.join(ROOT, 'src/race/data/race.json');
+const OUT = path.join(ROOT, `src/race/data/${FILM}.json`);
 const maxT = +opt('max', 220);
 
 if (opt('worker') != null) {
   // one try: only the score and the report
-  const r = simulate({ seed: +opt('worker'), maxT, tail: 0 });
+  const r = simulate({ seed: +opt('worker'), maxT, tail: ['candy', 'xmas', 'sand'].includes(FILM) ? 2.5 : 0 }); // is everybody on the podium?
   console.log(JSON.stringify({ seed: r.seed, score: score(r), home: r.order.filter((o) => o.finish != null).length, first: r.order[0].finish, last: r.order.at(-1).finish, leads: r.leadChanges, text: report(r) }));
   process.exit(0);
 }
@@ -45,7 +48,7 @@ if (tries) {
   const results = [];
   const one = (s) =>
     new Promise((res) => {
-      const c = spawn(process.execPath, [SELF, '--worker', String(s), '--max', String(maxT)], { cwd: ROOT });
+      const c = spawn(process.execPath, [SELF, '--worker', String(s), '--max', String(maxT), '--film', FILM], { cwd: ROOT });
       let o = '';
       let e = '';
       c.stdout.on('data', (d) => (o += d));
@@ -72,7 +75,7 @@ if (tries) {
   seed = results[0].seed;
 }
 
-const r = simulate({ seed, maxT, tail: 5 });
+const r = simulate({ seed, maxT, tail: { sand: 6.5, xmas: 6.5, night: 4, candy: 6, race: 5 }[FILM] });
 console.log(report(r));
 
 // ---------------------------------------------------------------- write the recording (int16, base64)
@@ -135,8 +138,11 @@ console.log(`→ ${path.relative(ROOT, OUT)} (${((posI.byteLength + rotI.byteLen
 if (!args.includes('--no-audio')) {
   // the sound is heard from where the camera stands, so it needs the recording just written
   const { createAutoCam } = await import('../src/race/autocam.js');
-  const cam = createAutoCam({ Vector3 }, { zoom: 1 });
+  const { createCamTrack } = await import('../src/race/camtrack.js');
+  const own = await readFile(path.join(ROOT, `public/${FILM}.camera.json`), 'utf8').then(JSON.parse, (e) => { if (e.code !== 'ENOENT') throw e; return []; });
+  if (own.length) console.log(`camera: ${own.length} frames set by hand`);
+  const cam = createAutoCam({ Vector3 }, { zoom: 1 }, createCamTrack(own));
   console.log(`shots [s]: ${cam.shots.map((q) => `${q.id} ${(q.to - q.from).toFixed(1)}${q.to - q.from < 1.5 ? ' TOO SHORT' : ''}`).join(', ')}`);
-  await writeAudio(r, film, cam.at, path.join(ROOT, 'public'));
+  await writeAudio(r, film, cam.at, path.join(ROOT, 'public'), FILM);
 }
-console.log(`film ${film.duration.toFixed(1)} s (race ${duration} s); in film time: jump ${film.toFilm(passes.landing?.[0] ?? 0).toFixed(1)}, finish ${film.toFilm(finish[0].t ?? 0).toFixed(1)} s`);
+console.log(`film ${film.duration.toFixed(1)} s (race ${duration} s), finish ${film.toFilm(finish[0].t ?? 0).toFixed(1)} s`);

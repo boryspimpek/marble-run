@@ -31,7 +31,7 @@ const maxT = +opt('max', 220);
 
 if (opt('worker') != null) {
   // one try: only the score and the report
-  const r = simulate({ seed: +opt('worker'), maxT, tail: ['candy', 'xmas', 'sand', 'cars'].includes(FILM) ? 2.5 : 0 }); // is everybody on the podium?
+  const r = simulate({ seed: +opt('worker'), maxT, tail: ['night', 'race'].includes(FILM) ? 0 : 2.5 }); // is everybody on the podium?
   console.log(JSON.stringify({ seed: r.seed, score: score(r), home: r.order.filter((o) => o.finish != null).length, first: r.order[0].finish, last: r.order.at(-1).finish, leads: r.leadChanges, text: report(r) }));
   process.exit(0);
 }
@@ -75,7 +75,7 @@ if (tries) {
   seed = results[0].seed;
 }
 
-const r = simulate({ seed, maxT, tail: { cars: 6.5, sand: 6.5, xmas: 6.5, night: 4, candy: 6, race: 5 }[FILM] });
+const r = simulate({ seed, maxT, tail: { night: 4, candy: 6, race: 5 }[FILM] ?? 6.5 });
 console.log(report(r));
 
 // ---------------------------------------------------------------- write the recording (int16, base64)

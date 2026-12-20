@@ -11,6 +11,10 @@ import { candyCourse } from './candy/course.js';
 import { xmasCourse } from './xmas/course.js';
 import { sandCourse } from './sand/course.js';
 import { carsCourse } from './cars/course.js';
+import { piratesCourse } from './pirates/course.js';
+import { dinoCourse } from './dino/course.js';
+import { kitchenCourse } from './kitchen/course.js';
+import { fairCourse } from './fair/course.js';
 import { FILM } from './film.js';
 import { lineUp, jitter } from './lineup.js';
 
@@ -21,7 +25,7 @@ const START_Y = 1.064; // the finish ends up just above the floor
  * zone – start at the beginning of this zone instead, one behind the other (for tuning)
  */
 /** the course of the chosen film */
-export const buildCourse = (o) => ({ cars: carsCourse, sand: sandCourse, xmas: xmasCourse, night: nightCourse, candy: candyCourse, race: raceCourse })[FILM](o);
+export const buildCourse = (o) => ({ pirates: piratesCourse, dino: dinoCourse, kitchen: kitchenCourse, fair: fairCourse, cars: carsCourse, sand: sandCourse, xmas: xmasCourse, night: nightCourse, candy: candyCourse, race: raceCourse })[FILM](o);
 
 function raceCourse({ seed = 0, zone = null } = {}) {
   const race = raceZone([0, START_Y, 0], 0);

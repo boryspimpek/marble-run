@@ -6,8 +6,8 @@ Użytkownikowi chodzi o REALISTYCZNE zachowanie kulek, grafika jest drugorzędna
 
 Przed projektowaniem nowego toru lub odcinka przeczytać `docs/zasady-trasy.md` (układ, spadki, boczne przeszkody, rytm, kamera).
 
-## Sześć filmów
-`src/race/film.js` – wybór filmu: strona `?film=race`, narzędzia `-- --film race`; domyślny jest najnowszy (`cars`). Wspólne: fizyka,
+## Dziesięć filmów
+`src/race/film.js` – wybór filmu: strona `?film=race`, narzędzia `-- --film race`; domyślny jest pierwszy na liście (`pirates`). Wspólne: fizyka,
 silnik kamery, styl, kulki (`lineup.js`). Osobne: tor, ujęcia, scena, nagranie `data/<film>.json` (+ mały `data/<film>.js`, bo Vite nie
 umie importu JSON z atrybutem w `import()`), dźwięk `public/<film>.mp3`.
 - **`race`** – długi wyścig przez trzy strefy; opis poniżej („Jak to działa").
@@ -41,6 +41,18 @@ umie importu JSON z atrybutem w `import()`), dźwięk `public/<film>.mp3`.
   strażacki trzyma wszystkich, w `LOWER` opuszcza drabinę → laweta: w `DRIVE` rusza, cofa do mety i w `UNLOAD` wysypuje kulki → pachołki →
   meta, koło samochodowe (jak `MINT`) → podium. Kto nie zdąży przed `LIFT` / `DRIVE`, zostaje (15 z 27 prób w komplecie).
   Obrót ruchomej rzeczy (`pose`) musi być ciągły w t: zmiana znaku kwaternionu to dla silnika nagły obrót, który wystrzeliwuje kulki.
+- **Cztery filmy na wspólnym zestawie `src/race/kit/`** (`course.js`: `createKit`, `thrower` – taca wyrzucająca kulki, `hinged`, `track`;
+  `scene.js`: `createStage` – światło, rynny, start, meta, widownia, rozrzucanie rzeczy; `shots.js`: `shotKit`, `ending`). Nowy film zaczynać
+  od niego. Każdy ma `course.js`, `shots.js`, `scene.js`, `toys.js`. Dodatki toru (`extras`) nie mogą nadpisywać `at` (miejsce).
+  - **`pirates`** – wanna z pianą, ok. 33 s: mydlana zjeżdżalnia → kołyszący się statek → armata strzela kulkami po jednej → ośmiornica →
+    wir, ktoś wyciąga korek → rura → meta z kaczkami. 21 z 27 prób w komplecie.
+  - **`dino`** – dolina dinozaurów, ok. 24 s: grzbiet diplodoka → paszcza T-reksa (`BITE`) → triceratops podrzuca (`TOSS`) → wąwóz z głazem
+    (`ROCK.wait`) → wulkan (`ERUPT`) → lawa → gniazdo. 27 z 27.
+  - **`kitchen`** – szalony kucharz, ok. 26 s: toster (`POP`) → ciasto, goni wałek → misa z mieszadłem (korek wypada w `DROP`) → spaghetti →
+    patelnia (`FLIP`) → obrus i talerz. 26 z 27.
+  - **`fair`** – wesołe miasteczko nocą, ok. 28 s: kolejka → diabelski młyn zabiera po dwie kulki (progi `sill1/2`, `BOARD`) → filiżanki →
+    młot siłacza (`HIT`) → dom strachów → meta z fajerwerkami. 16 z 27. Ziemia leży na `Y0` = 0,17.
+  Próg wysokości 6–7,5 mm wysuwany z podłogi dzieli stawkę bez ściskania kulek. Otwór lejka ≥ 57 mm (w mniejszym kulki tworzą łuk i stają).
 
 ## Kadrowanie ręczne (oś czasu)
 Użytkownik sam ustawia kamerę na pasku pod obrazem: `src/editor.js` (przeciągnięcie obrazu = ustawianie kadru, K / dwuklik na osi = zapis

@@ -1,6 +1,6 @@
 // Which film? Every film has its own course, shots, scene, recording (data/<id>.json) and sound (public/<id>.mp3); the
 // physics, the camera engine and the look are shared. Page: ?film=race, tools: --film race. The first one is the default.
-export const FILMS = ['cars', 'sand', 'xmas', 'candy', 'night', 'race'];
+export const FILMS = ['pirates', 'dino', 'kitchen', 'fair', 'cars', 'sand', 'xmas', 'candy', 'night', 'race'];
 
 const wanted = () => {
   if (typeof location !== 'undefined') return new URLSearchParams(location.search).get('film');

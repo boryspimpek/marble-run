@@ -2,3 +2,4 @@ node_modules
 dist
 .snapshots
 render
+.sled

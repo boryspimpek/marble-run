@@ -54,6 +54,12 @@ umie importu JSON z atrybutem w `import()`), dźwięk `public/<film>.mp3`.
     młot siłacza (`HIT`) → dom strachów → meta z fajerwerkami. 16 z 27. Ziemia leży na `Y0` = 0,17.
   Próg wysokości 6–7,5 mm wysuwany z podłogi dzieli stawkę bez ściskania kulek. Otwór lejka ≥ 57 mm (w mniejszym kulki tworzą łuk i stają).
 
+## Jazda na sankach (osobna seria, bez kulek)
+Widok z pierwszej osoby, czerwone rękawiczki, styl malowanej bajki (zimowy zmierzch). Etap 1 = szkic z klocków i podpisów. `src/sled/track.js` –
+trasa jako lista odcinków; kształt i prędkość liczone razem z grawitacji (lot = prawdziwa parabola). `src/sled/scene.js` – obraz jako funkcja t,
+spojrzenia w bok w `glances`; `app.js` + `sled.html` – strona (`npm run dev` → `/sled.html`). `node tools/sled.mjs [--snap 1 8 14]` – raport trasy,
+strona w jednym pliku `.sled/index.html`, zrzuty `.snapshots/sled.png`. Nie używa bake, Rapiera ani osi czasu kamery.
+
 ## Kadrowanie ręczne (oś czasu)
 Użytkownik sam ustawia kamerę na pasku pod obrazem: `src/editor.js` (przeciągnięcie obrazu = ustawianie kadru, K / dwuklik na osi = zapis
 klatki, potem Glide / Hold + cut / Auto film). Klatki: `public/<film>.camera.json` (zapis od razu przez serwer dev, `vite.config.js`),

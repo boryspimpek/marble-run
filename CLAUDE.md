@@ -59,6 +59,14 @@ Widok z pierwszej osoby, czerwone rękawiczki, styl malowanej bajki (zimowy zmie
 trasa jako lista odcinków; kształt i prędkość liczone razem z grawitacji (lot = prawdziwa parabola). `src/sled/scene.js` – obraz jako funkcja t,
 spojrzenia w bok w `glances`; `app.js` + `sled.html` – strona (`npm run dev` → `/sled.html`). `node tools/sled.mjs [--snap 1 8 14]` – raport trasy,
 strona w jednym pliku `.sled/index.html`, zrzuty `.snapshots/sled.png`. Nie używa bake, Rapiera ani osi czasu kamery.
+Trasa zatwierdzona przez użytkownika. USTALONY WYGLĄD (etap 2, zaczyna się dopiero, gdy użytkownik wgra modele i tekstury):
+- Bajkowe kształty i kolory z namacalną fakturą (jak animacja 3D). BEZ konturów i BEZ cel shadingu (`toon.js` / `post.js` są dla kulek).
+- Stylizowane tekstury (Freestylized, 1K–2K: kolor, normal, height, roughness): lód z pęknięciami, śnieg, deski, kora. Lód i kora drzewa = parallax
+  (blisko sanek, dalej przejście w normal map), reszta normal map. Tekstur Freestylized nie wrzucać do gita przed przeczytaniem licencji.
+- Modele: las z Quaternius Stylized Nature MegaKit, drobiazgi z Kenney Holiday Kit (oba CC0); postacie w kodzie, wielkie drzewo na końcu.
+- Spójność: jeden wspólny shader dla wszystkiego (miękkie przejście w cień, cienie niebieskofioletowe, światła ciepłe, jasna krawędź od nieba,
+  jedna paleta, śnieg sam na górnych powierzchniach), potem na cały obraz mgła, poświata, korekcja kolorów, winieta, rozmycie ruchu.
+- Kolejność: najpierw odcinek `drop` na gotowo (3–4 rundy poprawek), pokazać, dopiero potem reszta trasy, na końcu dźwięk.
 
 ## Kadrowanie ręczne (oś czasu)
 Użytkownik sam ustawia kamerę na pasku pod obrazem: `src/editor.js` (przeciągnięcie obrazu = ustawianie kadru, K / dwuklik na osi = zapis
